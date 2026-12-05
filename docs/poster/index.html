@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Give & Groove · 행사장 포스터 시안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff3dd;background:#12110f;font-family:Arial,sans-serif}main{position:relative;isolation:isolate;overflow:hidden;min-height:76svh;background:linear-gradient(#a20023 0%,#ce3142 40%,#efad98);display:flex;align-items:center;justify-content:space-evenly;padding:5vw;gap:3vw}
+.halo{position:absolute;z-index:-1;font:80vw/1 Georgia;color:#ffd8b5;opacity:.22;filter:blur(18px);left:-12%;top:50%;transform:translateY(-50%)}
+h1{font:italic 8.7vw/.8 Georgia,serif;letter-spacing:-.09em;margin:0;text-shadow:0 1px 1px #661c27}h1 small{display:block;font:500 clamp(13px,1.6vw,26px)/2 Arial;letter-spacing:.06em}
+.tree{text-align:center;min-width:40%;align-self:end}.star{font-size:clamp(32px,4vw,68px);color:#ffe27c}.row{line-height:.96;display:flex;align-items:end;justify-content:center}
+.tile{display:inline-block;padding:.08em .19em .13em;background:#af1430;font-size:clamp(14px,2.65vw,52px);font-weight:800;letter-spacing:-.065em}.green{background:#064e39}.small{font-size:clamp(12px,1.8vw,34px)}.new{animation:land .46s ease-out}@keyframes land{from{transform:translateY(-20px);opacity:0}}
+footer{padding:1.2em 5vw;display:flex;gap:3vw;align-items:center;flex-wrap:wrap}footer b{font-size:1.65rem}nav{margin-left:auto;display:flex;gap:.4em}button{background:transparent;border:1px solid #827b70;color:inherit;padding:.55em .8em;cursor:pointer}button:focus-visible{outline:3px solid #ffdd72}
+@media(max-width:650px){main{flex-direction:column;gap:8vh}.tree{align-self:center}h1{font-size:18vw;align-self:start}.tile{font-size:6vw}.small{font-size:4.5vw}nav{margin:0}}@media(prefers-reduced-motion:reduce){.new{animation:none}}
+main{perspective:1000px}.row{position:relative;flex-wrap:wrap}.tile{position:relative;max-width:100%;overflow-wrap:anywhere;box-shadow:inset 0 2px #ffffff50,4px 4px #501325,7px 7px #33141f;transform-origin:50% 100%}.green{box-shadow:inset 0 2px #ffffff50,4px 4px #083b30,7px 7px #172822}.found{outline:3px solid white;z-index:3;filter:brightness(1.35)}.new{z-index:2;animation:drop .85s both}
+@keyframes drop{0%{transform:translateY(-48vh) rotate(-9deg);animation-timing-function:ease-in}64%{transform:translateY(0) scale(1.06,.90)}79%{transform:translateY(-14px) rotate(2deg)}92%{transform:translateY(0) scale(1.02,.97)}100%{transform:none}}
+.snow{position:absolute;inset:0;pointer-events:none;overflow:hidden}.flake{position:absolute;top:-8px;background:white;border-radius:50%;animation:fall 3s linear forwards}@keyframes fall{to{top:100%;transform:translateX(25px);opacity:.2}}
+#result{margin:0 5vw 1em}.tree{max-width:100%}@media(prefers-reduced-motion:reduce){.tile.new,.flake{animation:none}}
+form{padding:.75em 5vw;display:flex;align-items:center;flex-wrap:wrap;gap:.6em}input,select{font:inherit;padding:.4em}input{width:7em}.black{background:#171616}
+</style>
+<main><div class="halo" aria-hidden="true">✦</div><h1><small>INTERACTION TREE</small>Give &amp;<br>Groove</h1>
+<div class="tree"><div class="star" aria-hidden="true">✷</div>
+<div class="row"><span class="tile">하늘</span></div><div class="row"><span class="tile green">서윤</span><span class="tile small">민지</span></div>
+<div class="row"><span class="tile small green">단비</span><span class="tile">지우</span><span class="tile green">봄</span></div>
+<div class="row"><span class="tile">바다</span><span class="tile small green">윤슬</span><span class="tile">시우</span><span class="tile green">수아</span></div><div id="live" class="row" aria-live="polite"></div></div><div class="snow" aria-hidden="true"></div></main>
+<footer><span>구매 <b id="buy">00</b></span><span>기부 <b id="give">00</b></span><nav aria-label="샘플 이벤트"><button data-kind="buy">구매 1건</button><button data-kind="give">기부 1건</button></nav></footer>
+
+<form><label>입장 이름 <input name="name" required maxlength="12" placeholder="별명"></label>
+<label>내 블록 색 <select name="color"><option value="red">레드</option><option value="green">그린</option><option value="black">블랙</option></select></label><button>입장</button></form>
+<form id="find"><label>찾을 이름 <input name="query" required maxlength="12"></label><button>내 이름 찾기</button></form><p role="status" id="result"></p>
+<script>
+const form = document.querySelector('form');
+form.onsubmit = event => {
+  event.preventDefault();
+  const name = form.elements.name.value.trim();
+  if (!name) return;
+  const tile = document.createElement('span');
+  tile.className = 'tile new ' + form.elements.color.value;
+  tile.textContent = name;
+  const tree = document.querySelector('.tree');
+  let row = tree.lastElementChild;
+  if (row.children.length >= 4) {
+    row = document.createElement('div');
+    row.className = 'row';
+    tree.append(row);
+  }
+  row.append(tile);
+  form.reset();
+};
+const find = document.getElementById('find');
+find.onsubmit = event => {
+  event.preventDefault();
+  const query = find.elements.query.value.trim().normalize();
+  const matches = [];
+  for (const tile of document.querySelectorAll('.tile')) {
+    const match = tile.textContent.normalize() === query;
+    tile.classList.toggle('found', match);
+    if (match) matches.push(tile);
+  }
+  document.getElementById('result').textContent = matches.length
+    ? query + ' 블록 ' + matches.length + '개를 찾았어요.'
+    : '등록된 이름을 확인해 주세요.';
+  matches[0]?.scrollIntoView({block:'nearest'});
+};
+function snowfall() {
+  const snow = document.querySelector('.snow');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i=0; i<16 && snow.childElementCount<96; i++) {
+    const flake = document.createElement('i');
+    flake.className = 'flake';
+    flake.style.left = Math.random()*100+'%';
+    flake.style.width = flake.style.height = 2+Math.random()*4+'px';
+    flake.style.animationDelay = Math.random()*.8+'s';
+    snow.append(flake);
+    setTimeout(()=>flake.remove(),4000);
+  }
+}
+for (const button of document.querySelectorAll('[data-kind]')) {
+  button.onclick = () => {
+    const count = document.getElementById(button.dataset.kind);
+    count.textContent = String(Number(count.textContent) + 1).padStart(2, '0');
+    snowfall();
+  };
+}
+</script></html>
