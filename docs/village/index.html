@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Give &amp; Groove · 겨울 공연 마을</title>
+<link rel="stylesheet" href="village.css"><script defer src="village.js"></script>
+</head><body>
+<header><strong>Kiss &amp; Ride</strong><span>26 DEC 2026　/　UNDERSTAGE</span></header>
+<main><div class="heading"><h1>Give <i>&amp;</i> Groove</h1><p>겨울 공연 마을</p></div>
+<canvas aria-label="확대하거나 주민을 눌러볼 수 있는 겨울 공연 마을"></canvas>
+<div class="camera"><button id="less" aria-label="축소">−</button><button id="overview">전경</button><button id="more" aria-label="확대">＋</button></div>
+<div class="stats">주민 <b id="count">0</b>　 구매 <b id="buy">0</b>　 기부 <b id="give">0</b></div></main>
+<section>
+<form><label>마을에서 부를 이름<input name="name" maxlength="12" required placeholder="별명"></label>
+<label>목도리 색<select name="scarf"><option value="#ec3d40">체리 레드</option><option value="#179789">민트 그린</option><option value="#ffbc42">겨자 노랑</option></select></label><button class="primary">입장하기</button></form>
+<div class="actions"><button id="mine">내 주민 보기</button><button id="fill">400명 미리보기</button><button data-event="buy">구매 +1</button><button data-event="give">기부 +1</button><button id="finish">공연 마치기</button><button id="reset" hidden>다시 보기</button></div>
+<output aria-live="polite">별명을 입력하면 광장 입구에서 출발해요.</output>
+</section></body></html>
