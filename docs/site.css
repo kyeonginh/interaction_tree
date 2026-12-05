@@ -1,0 +1,14 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3e9;color:#153e32;font:18px/1.6 "Inter",system-ui,sans-serif}
+main{max-width:720px;margin:auto;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:6vw;gap:16px}
+header{font-weight:750;letter-spacing:.05em;color:#506950}
+h1{line-height:1.12;letter-spacing:-.06em;font-size:clamp(40px,7vw,84px);margin:.25em 0}
+p{margin:0}label{display:grid;gap:6px}form{display:grid;gap:16px}
+input,button{font:inherit;border-radius:12px;padding:14px 18px}
+input{border:1px solid #879b87;background:#fff}button{border:0;background:#164937;color:white;cursor:pointer;font-weight:700}
+button:disabled{opacity:.52;cursor:default}
+body.wall{background:radial-gradient(ellipse at 80% 15%,#37624f,transparent 55%),#102e28;color:#f5f2dc}
+.wall main{max-width:1400px}.wall header{color:#ccdeab}
+#headline{font-size:clamp(48px,10vw,160px);overflow-wrap:anywhere}
+dl{display:flex;gap:8vw;border-top:1px solid #81978c;padding-top:18px}dd{margin:0;font-size:clamp(30px,6vw,80px);font-weight:700;color:#d2ecac}
+[hidden]{display:none!important}a{color:inherit}

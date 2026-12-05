@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "events": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).val() === 'display'",
+      "$id": {
+        ".write": "auth != null && newData.exists() && newData.child('owner').val() === auth.uid && (!data.exists() || (data.child('owner').val() === auth.uid && data.child('kind').val() === newData.child('kind').val() && data.child('name').val() === newData.child('name').val())) && (newData.child('kind').val() !== 'purchase' || root.child('roles').child(auth.uid).val() === 'staff')",
+        ".validate": "$id.matches(/^[-_A-Za-z0-9]{20}$/) && newData.hasChildren(['owner','kind']) && (newData.child('kind').val() === 'join') === newData.hasChild('name')",
+        "kind": {
+          ".validate": "newData.val() === 'join' || newData.val() === 'donation' || newData.val() === 'purchase'"
+        },
+        "owner": {
+          ".validate": "newData.isString()"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/.*\\S.*/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "roles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

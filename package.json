@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.4.0"
+  },
+  "private": true,
+  "scripts": {
+    "build": "esbuild web/app.js --bundle --format=esm --minify --outfile=docs/app.js"
+  }
+}
