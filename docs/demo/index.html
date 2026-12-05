@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>참여의 나무 · Interaction Tree</title>
+  <link rel="stylesheet" href="tree.css">
+  <script src="tree.js" defer></script>
+</head>
+<body>
+  <header><b>Interaction Tree</b><span>행사 화면 미리보기</span></header>
+  <main>
+    <h1>참여의 나무</h1>
+    <p id="message" role="status">첫 참여를 기다려요</p>
+    <canvas width="960" height="580" aria-label="참여에 따라 잎과 열매와 꽃이 자라는 나무"></canvas>
+    <dl>
+      <div><dt>이름 등록</dt><dd id="join">0</dd></div>
+      <div><dt>구매</dt><dd id="purchase">0</dd></div>
+      <div><dt>기부 참여</dt><dd id="donation">0</dd></div>
+    </dl>
+  </main>
+  <footer><button id="toggle">Ⅱ 일시정지</button><button data-event="join">이름 등록</button><button data-event="purchase">구매</button><button data-event="donation">기부</button></footer>
+</body></html>

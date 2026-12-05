@@ -1,0 +1,22 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; min-height: 100svh; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 50% 57%, #fff9db, transparent 53%), #f3f1e6;
+  color: #193e32; font-family: "DM Sans", system-ui, sans-serif;
+}
+header, footer { display: flex; align-items: center; padding: 1rem clamp(1rem,5vw,5rem) }
+header { justify-content: space-between; border-bottom: 1px solid #cdd4c5 }
+header b { font: bold 1.45rem Georgia, serif; letter-spacing: -.05em }
+header span, dt { font-size: .86rem; color: #506654 }
+main { flex: 1; display: grid; justify-items: center; align-content: center; text-align: center; padding: 1rem }
+h1 { margin: 0; font: 650 clamp(2.2rem,5vw,4rem)/1.2 serif; letter-spacing: -.065em }
+#message { margin: .6rem 0 0; font-size: clamp(1rem,2vw,1.5rem) }
+canvas { width: min(100%, 94vh, 900px); height: auto; display: block }
+dl { margin: 0; display: flex }
+dl div { min-width: clamp(5rem,13vw,10rem); padding: 0 .65rem }
+dl div + div { border-left: 1px solid #bcc8b9 }
+dd { margin: 0; font: 2.25rem Georgia, serif; font-variant-numeric: tabular-nums }
+footer { justify-content: center; flex-wrap: wrap; gap: .5rem; border-top: 1px solid #cdd4c5 }
+button { border: 1px solid #9aab99; padding: .7rem 1.15rem; border-radius: 3rem; color: inherit; background: transparent; cursor: pointer; font: inherit }
+button:hover { background: #e0e6d8 }
+#toggle { background: #244c3b; color: white }
