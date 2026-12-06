@@ -1,4 +1,4 @@
-"""Render the four wall views with Blender, using shared venue meshes."""
+"""Render the two village sizes at four stages of evening light with Blender, using shared venue meshes."""
 import json
 import math
 import os
@@ -136,18 +136,32 @@ if __name__=='__main__':
     from street_scene import apply_street_design
     apply_street_design(globals(), 'A', [palette[role] for role in
                         ('night','red','peach','foliage','road','lot','light','snow')])
-    for scenario,sequence in plan['admissions'].items():
-        objects=[]
-        for i,s in enumerate(sequence,1):
-            obj=bpy.data.objects.new(str(i),meshes[s['venue']])
-            scene.collection.objects.link(obj)
-            obj.location=(s['col'],-s['row'],0)
-            obj.rotation_euler.z=math.pi/2*s['quarterTurn']
-            objects.append(obj)
-            if i in (300,400):
-                for purchases,depth in [(0,0),(8,.46),(40,.71),(120,1.0)]:
-                    snow_amount.default_value=depth
-                    suffix=f'-snow{purchases}' if purchases else ''
-                    scene.render.filepath=str(frames/f'{scenario}-{i}{suffix}.png')
-                    bpy.ops.render.render(write_still=True)
-        for obj in objects:bpy.data.objects.remove(obj,do_unlink=True)
+    # Use the same evening light for both population snapshots at a given depth.
+    windows = {mat for key, mesh in meshes.items() if 'house' in key
+               for mat in mesh.materials if mat.name.split('.')[0] == 'glass'}
+    for mat in windows:
+        mat.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color(palette['light'])
+    lamps = [obj.data for obj in scene.objects if obj.type=='LIGHT' and obj.data.type=='POINT']
+    bulbs = bpy.data.materials['전구'].node_tree.nodes['Principled BSDF']
+    stage_lights = light.node_tree.nodes['Principled BSDF']
+    stage_lights.inputs['Emission Color'].default_value = color(palette['light'])
+    for count, admission in enumerate(plan['admissions']['mixed'], 1):
+        obj = bpy.data.objects.new(str(count), meshes[admission['venue']])
+        scene.collection.objects.link(obj)
+        obj.location = (admission['col'], -admission['row'], 0)
+        obj.rotation_euler.z = math.pi/2 * admission['quarterTurn']
+        if count not in (300,400):
+            continue
+        for purchases, depth, dusk in [(0,0,0), (8,.46,.20), (40,.71,.60), (120,1,1)]:
+            snow_amount.default_value = depth
+            scene.world.node_tree.nodes['Background'].inputs[1].default_value = .40 - .12*dusk
+            sun.data.energy = 1.35 - .42*dusk
+            for lamp in lamps:
+                lamp.energy = 5 + 18*dusk
+            bulbs.inputs['Emission Strength'].default_value = 1.9 + 2.6*dusk
+            stage_lights.inputs['Emission Strength'].default_value = .85*dusk
+            for mat in windows:
+                mat.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .95*dusk
+            suffix = f'-snow{purchases}' if purchases else ''
+            scene.render.filepath = str(frames/f'mixed-{count}{suffix}.png')
+            bpy.ops.render.render(write_still=True)

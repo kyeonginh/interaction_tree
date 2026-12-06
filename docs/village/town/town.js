@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const groups = document.querySelectorAll('fieldset[data-key]');
-const options = {count:'400', scenario:'mixed'};
+const countPicker = document.querySelector('fieldset[data-key="count"]');
+let audience = 400;
+const dusk = [0, 20, 60, 100];
 const levels = [0, 8, 40, 120];
 const maximum = levels.at(-1);
 const storeKey = 'winter-village.snow-review.purchase-count.v1';
@@ -24,16 +25,16 @@ function displayLevel(amount) {
   if (settled.lower !== frames[i]) $('view').src = frames[i].src;
   if (settled.upper !== frames[next]) $('snowLayer').src = frames[next].src;
   $('snowLayer').style.opacity = fraction;
+  document.documentElement.style.setProperty('--dusk', (dusk[i] + (dusk[next]-dusk[i])*fraction)+'%');
   settled = {lower:frames[i],upper:frames[next],fraction};
 }
 
 async function selectTown() {
   const ticket = ++generation;
-  const n = Number(options.count), market = options.scenario==='market';
-  const name = options.scenario+'-'+n;
-  const counts = market ? [.8,.1,.05,.05] : [.25,.25,.25,.25];
-  for (const group of groups) for (const button of group.querySelectorAll('button'))
-    button.setAttribute('aria-pressed',button.value===options[group.dataset.key]);
+  const n = audience;
+  const name = 'mixed-'+n;
+  for (const button of countPicker.querySelectorAll('button'))
+    button.setAttribute('aria-pressed',Number(button.value)===n);
   try {
     const decoded = await Promise.all(levels.map(async level => {
       const img = new Image();
@@ -44,8 +45,8 @@ async function selectTown() {
     if (ticket!==generation) return;
     frames = decoded;
     $('error').hidden = true;
-    $('view').alt = n+'명 · '+(market?'노점 집중':'혼합')+' 마을 전경';
-    $('summary').textContent = ['노점','상점','집','정원'].map((v,i)=>v+' '+Math.round(counts[i]*n)).join(' · ');
+    $('view').alt = n+'명이 만든 마을 전경';
+    $('summary').textContent = ['노점','상점','집','정원'].map(v=>v+' '+n/4).join(' · ');
     displayLevel(visible);
   } catch {
     if (ticket!==generation) return;
@@ -125,9 +126,9 @@ function setPurchases(value, animate) {
   accumulationFrame=requestAnimationFrame(settle);
 }
 
-for (const group of groups) group.addEventListener('click',e=>{
+countPicker.addEventListener('click',e=>{
   if (e.target.tagName==='BUTTON') {
-    options[group.dataset.key]=e.target.value;
+    audience=Number(e.target.value);
     selectTown();
   }
 });

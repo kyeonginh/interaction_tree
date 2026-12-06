@@ -6,9 +6,8 @@
 <script defer src="town.js"></script></head>
 <body><main><header><h1>겨울 마을 전경</h1>
 <fieldset data-key="count"><legend>입장 인원</legend><button value="300" aria-pressed="false">300명</button><button value="400" aria-pressed="true">400명</button></fieldset>
-<fieldset data-key="scenario"><legend>시설 구성</legend><button value="mixed" aria-pressed="true">혼합</button><button value="market" aria-pressed="false">노점 80%</button></fieldset>
 </header>
-<a id="scene" href="mixed-400.webp" aria-label="전경 원본 확대"><img id="view" src="mixed-400.webp" width="2400" height="1350" alt="400명이 만든 혼합 마을 전경"><img id="snowLayer" alt=""><canvas id="flakes" aria-hidden="true"></canvas></a>
+<a id="scene" href="mixed-400.webp" aria-label="전경 원본 확대"><img id="view" src="mixed-400.webp" width="2400" height="1350" alt="400명이 만든 마을 전경"><img id="snowLayer" alt=""><canvas id="flakes" aria-hidden="true"></canvas></a>
 <section id="review" aria-label="눈 연출 시연">
   <div class="snow-controls"><button id="purchase">구매 1건 시연</button><label for="amount">누적 구매 <output id="purchases" aria-live="polite">0건</output></label><input type="range" id="amount" min="0" max="120" value="0" aria-label="누적 구매 미리보기"><button id="reset">눈 초기화</button></div>
   <div class="palette" aria-label="석류빛 벽돌길 팔레트"><span style="--chip:var(--night)">석류빛 밤</span><span style="--chip:var(--foliage)">식재</span><span style="--chip:var(--peach)">피치</span><span style="--chip:var(--red)">레드</span><span style="--chip:var(--light)">등불</span><span style="--chip:var(--road)">벽돌길</span><span style="--chip:var(--lot)">빈칸</span><span style="--chip:var(--snow)">눈</span></div>
