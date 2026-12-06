@@ -29,9 +29,29 @@ function displayLevel(amount) {
   settled = {lower:frames[i],upper:frames[next],fraction};
 }
 
+const choice = new URLSearchParams(location.search);
+const selectedKey = choice.get('venue') + '/' + choice.get('colorway');
+let anchor = null;
+async function updateAnchor(count,ticket) {
+  if (!choice.has('venue') || !choice.has('colorway')) return;
+  const response = await fetch('anchors-'+count+'.json');
+  if (!response.ok) return;
+  const points = await response.json();
+  if (ticket !== generation) return;
+  anchor = points[selectedKey];
+  if (anchor) {
+    $('chosen').style.left = anchor[0]*100+'%';
+    $('chosen').style.top = anchor[1]*100+'%';
+    $('chosen').hidden = false;
+    $('choose').href = '../models/?' + new URLSearchParams({venue:choice.get('venue'),colorway:choice.get('colorway')});
+  }
+}
+
 async function selectTown() {
   const ticket = ++generation;
   const n = audience;
+  anchor = null;
+  $('chosen').hidden = true;
   const name = 'mixed-'+n;
   for (const button of countPicker.querySelectorAll('button'))
     button.setAttribute('aria-pressed',Number(button.value)===n);
@@ -48,6 +68,7 @@ async function selectTown() {
     $('view').alt = n+'명이 만든 마을 전경';
     $('summary').textContent = ['노점','상점','집','정원'].map(v=>v+' '+n/4).join(' · ');
     displayLevel(visible);
+    await updateAnchor(n,ticket);
   } catch {
     if (ticket!==generation) return;
     $('error').textContent = '전경 이미지를 불러오지 못했어요. 화면을 새로고침해 주세요.';
@@ -145,10 +166,15 @@ function zoom(event) {
   image.width=settled.lower.naturalWidth;image.height=settled.lower.naturalHeight;
   const c=image.getContext('2d');
   c.drawImage(settled.lower,0,0);c.globalAlpha=settled.fraction;c.drawImage(settled.upper,0,0);
+  if (anchor) {
+    c.globalAlpha=1; c.strokeStyle='#fff4ab'; c.lineWidth=3;
+    c.beginPath(); c.ellipse(anchor[0]*image.width,anchor[1]*image.height,image.width*.015,image.width*.01275,0,0,2*Math.PI); c.stroke();
+  }
   $('detail').src=image.toDataURL('image/jpeg',.95);
   $('zoom').showModal();
   const scroller=$('detail').parentElement;
-  scroller.scrollLeft=(scroller.scrollWidth-scroller.clientWidth)/2;
+  scroller.scrollLeft=scroller.scrollWidth*(anchor?.[0] ?? .5)-scroller.clientWidth/2;
+  scroller.scrollTop=scroller.scrollHeight*(anchor?.[1] ?? .5)-scroller.clientHeight/2;
 }
 $('original').onclick=zoom;$('scene').onclick=zoom;
 $('closeZoom').onclick=()=>$('zoom').close();

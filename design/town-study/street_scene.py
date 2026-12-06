@@ -24,7 +24,8 @@ def apply_street_design(p, key, colors, *, place_lamps=True):
             tones = {'roof': red if '-1' in typ or 'bakery' in typ else wall, 'ground': lot, 'wall': wall, 'stone': tint(road, night, 0.24), 'ink': night, 'glass': gold if house else tint(green, night, 0.33), 'trim': tint(wall, snow, 0.28)}
             if garde:
                 tones.update(glass=green, wall=tint(lot, green, 0.42), trim=tint(wall, snow, 0.49), ink=red if 'berry' in typ else night, roof=tint(road, wall, 0.32))
-            setcol(mat, tones[role])
+            if role in tones:
+                setcol(mat, tones[role])
     setcol(p['light'], gold)
     setcol(p['meadow'], lot)
     setcol(p['road'], tint(road, lot, 0.55))

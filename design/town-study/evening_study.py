@@ -1,5 +1,6 @@
 """Render the approved outskirts and lighting study for the 300- and 400-person purchase views."""
 
+import json
 import math
 import os
 import random
@@ -31,10 +32,7 @@ if population not in (300, 400):
     raise ValueError("Supported population snapshots: 300 and 400")
 admissions = admissions[:population]
 for index, guest in enumerate(admissions, 1):
-    building = bpy.data.objects.new(str(index), town.meshes[guest["venue"]])
-    scene.collection.objects.link(building)
-    building.location = guest["col"], -guest["row"], 0
-    building.rotation_euler.z = math.pi / 2 * guest["quarterTurn"]
+    town.guest_building(index, guest)
 
 
 def distance_to_town(x, y):
@@ -752,11 +750,18 @@ if festival_preview:
     if not 0.65 <= lane_width <= 1:
         raise ValueError("TOWN_LANE_WIDTH must be between 0.65 and 1.00")
     shop_frontages(town, admissions, lane_width)
+    if study_view == "overview":
+        # Link a color sample to its first actual tile in this fixed-camera preview.
+        anchors = {}
+        for i, guest in enumerate(admissions, 1):
+            key = guest["venue"] + "/" + guest.get("colorway", "coral")
+            if key not in anchors:
+                center = scene.objects[str(i)].location + Vector((0, 0, .25))
+                uv = world_to_camera_view(scene, scene.camera, center)
+                anchors[key] = [round(uv.x, 5), round(1 - uv.y, 5)]
+        (town.frames / f"anchors-{population}.json").write_text(json.dumps(anchors))
     before = set(bpy.data.lights)
     decorate(town, admissions)
-    from garden_lights import install_garden_lights
-
-    install_garden_lights(town, admissions)
     festive_sources = [(lamp, lamp.energy) for lamp in bpy.data.lights if lamp not in before]
     festive_bulbs = [
         (

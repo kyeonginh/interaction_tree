@@ -66,7 +66,9 @@ def render(scenario):
             colors.update(wall='739782',glass='315E50',stone='8A8877',trim='D6C6A1')
         for entry in obj.material_slots:
             mat=entry.material
-            paint(mat,colors[mat.name.split('.')[0]])
+            role = mat.name.split('.')[0]
+            if role in colors:
+                paint(mat,colors[role])
     scene.world=bpy.data.worlds.new('ambient')
     scene.world.use_nodes=True
     scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.83,.90,.86,1)

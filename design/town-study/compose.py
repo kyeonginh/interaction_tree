@@ -1,6 +1,7 @@
 """Encode both town views at each depth and prepare the snow comparison."""
 import os
 import re
+import shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -18,10 +19,14 @@ for i,(key,label) in enumerate([('night','코랄빛 밤'),('foliage','식재'),(
     snow_draw.rectangle((x,22,x+42,62),fill=palette[key],outline='#7AA59A')
     snow_draw.text((x+56,26),label+'   '+palette[key],font=small,fill=palette['snow'])
 for count in (300,400):
+    festival = os.environ.get('TOWN_NIGHT_STUDY') == 'festival'
+    prefix = 'festival' if festival else 'evening'
+    if festival:
+        shutil.copyfile(FRAMES/f'anchors-{count}.json', OUT/f'anchors-{count}.json')
     for idx,depth in enumerate((0,8,40,120)):
         suffix = f'-snow{depth}' if depth else ''
         name = f'mixed-{count}{suffix}'
-        with Image.open(FRAMES/f'evening-{count}-{depth}.png') as render:
+        with Image.open(FRAMES/f'{prefix}-{count}-{depth}.png') as render:
             if render.size != (2400,1350):
                 raise ValueError(f'Unexpected size: {render.size} for {name}')
             if 'A' in render.getbands() and render.getchannel('A').getextrema() != (255,255):

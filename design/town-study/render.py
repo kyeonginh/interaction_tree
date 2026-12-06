@@ -46,6 +46,37 @@ def box(name,center,dimensions,mat):
     obj.data.materials.append(mat)
     return obj
 
+garden_bulbs = {
+    'berryglass': ('FF6257', 2.1), 'petals': ('F93220', .86),
+    'goldglass': ('FFCD7D', 3), 'ivoryglass': ('FFF1BC', 2.4), 'candle': ('FFA868', .55)
+}
+schemes = {scheme['id']: scheme for scheme in manifest['colorways']}
+finishes = {}
+
+def guest_building(index, guest):
+    """An admission owns one colorway; its shape and materials are shared across placements."""
+    obj = bpy.data.objects.new(str(index), meshes[guest['venue']])
+    scheme = schemes[guest.get('colorway', 'coral')]
+    for slot in obj.material_slots:
+        original = slot.material
+        role = original.name.split('.')[0]
+        if role not in scheme:
+            continue
+        key = (original, scheme['id'])
+        if key not in finishes:
+            mat = original.copy()
+            base = mat.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+            if base.is_linked:
+                base = base.links[0].from_node.inputs[1]
+            base.default_value = color(scheme[role])
+            finishes[key] = mat
+        slot.link = 'OBJECT'
+        slot.material = finishes[key]
+    scene.collection.objects.link(obj)
+    obj.location = guest['col'], -guest['row'], 0
+    obj.rotation_euler.z = math.pi / 2 * guest['quarterTurn']
+    return obj
+
 meshes={}
 for item in manifest['venues']:
     key=item['id']
@@ -64,8 +95,20 @@ for item in manifest['venues']:
     for slot in obj.material_slots:
         mat=slot.material
         role=mat.name.split('.')[0]
-        paint(mat,colors[role])
-        if role in ('roof','ground') or item['category']=='겨울 정원' and role in ('glass','wall','stone'):
+        if role in colors:
+            paint(mat,colors[role])
+        if role in garden_bulbs:
+            tone, intensity = garden_bulbs[role]
+            shader = mat.node_tree.nodes['Principled BSDF']
+            shader.inputs['Emission Color'].default_value = color(tone)
+            level = mat.node_tree.nodes.new('ShaderNodeGroup')
+            level.node_tree = control
+            gain = mat.node_tree.nodes.new('ShaderNodeMath')
+            gain.operation = 'MULTIPLY'
+            gain.inputs[1].default_value = intensity
+            mat.node_tree.links.new(level.outputs[0], gain.inputs[0])
+            mat.node_tree.links.new(gain.outputs[0], shader.inputs['Emission Strength'])
+        if role in ('roof','ground') or item['category']=='겨울 정원' and role in ('glass','wall','stone','grass','leaves','planter','path'):
             start,strength=(.01,.97) if role=='roof' else (.19,.84)
             add_snow(mat,control,color(palette['snow']),start,strength)
     mesh.use_fake_user=True
@@ -146,10 +189,7 @@ if __name__=='__main__':
     stage_lights = light.node_tree.nodes['Principled BSDF']
     stage_lights.inputs['Emission Color'].default_value = color(palette['light'])
     for count, admission in enumerate(plan['admissions']['mixed'], 1):
-        obj = bpy.data.objects.new(str(count), meshes[admission['venue']])
-        scene.collection.objects.link(obj)
-        obj.location = (admission['col'], -admission['row'], 0)
-        obj.rotation_euler.z = math.pi/2 * admission['quarterTurn']
+        guest_building(count, admission)
         if count not in (300,400):
             continue
         for purchases, depth, dusk in [(0,0,0), (8,.46,.20), (40,.71,.60), (120,1,1)]:

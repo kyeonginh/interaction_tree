@@ -83,6 +83,17 @@ for scenario in ['mixed','market']:
                 model_bags[kind]=list(groups[kind])
                 rng.shuffle(model_bags[kind])
             admissions.append(dict(col=x,row=y,quarterTurn=q,venue=model_bags[kind].pop(),category=kind))
+    # Cycle within each shape so all 96 combinations appear in the mixed preview.
+    # An independent RNG preserves the existing venue and road assignments.
+    colors = [scheme['id'] for scheme in manifest['colorways']]
+    paint_rng = random.Random(96)
+    bags = {}
+    for guest in admissions:
+        bag = bags.setdefault(guest['venue'], [])
+        if not bag:
+            bag.extend(colors)
+            paint_rng.shuffle(bag)
+        guest['colorway'] = bag.pop()
     plans[scenario]=admissions
 result=dict(districts=districts[:district_index+1],roads=sorted(roads),stage=[0,0],admissions=plans)
 (HERE/'layout.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')

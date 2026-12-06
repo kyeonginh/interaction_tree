@@ -1,5 +1,6 @@
 """Build with blender -b -P design/tools/build_venue_models.py (Blender 4.3+)."""
 import json
+import sys
 import math
 from pathlib import Path
 
@@ -10,8 +11,16 @@ from mathutils import Vector
 ASSETS = Path(__file__).resolve().parents[2] / 'docs/village/assets/venues'
 OUT = ASSETS / 'models'
 OUT.mkdir(exist_ok=True)
-PALETTE = {'ground': '#DCD9D0', 'wall': '#B0ADA4', 'roof': '#E4E1D8',
-           'trim': '#F4F2EB', 'stone': '#827F78', 'glass': '#6A6961', 'ink': '#454540'}
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'town-study'))
+from garden_lights import garden_ornament
+
+manifest = json.loads((ASSETS / 'manifest.json').read_text())
+base = manifest['colorways'][0]
+PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C593',
+               stone='836256', glass='59635B', ink='3F3436', food='DB9B55',
+               planter=base['planter'], ribbon=base['ribbon'], grass='507968', path='CAA990',
+               brass='9C714A', leaves='33685A', berryglass='D45B58', petals='D42732',
+               goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88')
 vertices, faces, slots = [], [], []
 materials = {}
 
@@ -119,14 +128,14 @@ def stalls(kind,form):
     if kind=='bungeoppang':
         box(14,48,38,26,26,3,'ink'); box(14,47,38,3,29,17,'ink')
         for x,y in [(32,61),(66,54),(74,70)]:
-            oval(x,y,30,8,4,2,'wall')
-            slab([(x+6,y),(x+13,y-4),(x+13,y+4)],28,3,'wall')
+            oval(x,y,30,8,4,2,'food')
+            slab([(x+6,y),(x+13,y-4),(x+13,y+4)],28,3,'food')
     elif kind=='eomuk':
         box(14,49,70,30,26,5,'stone');box(16,51,66,26,31,1,'glass')
         for i in range(5):
             x=23+i*12
             rod((x,63,31),(x+2,60,54),.9,'trim')
-            for j in range(3):oval(x+j%2*2,63-j,33+4*j,4,3,3,'wall')
+            for j in range(3):oval(x+j%2*2,63-j,33+4*j,4,3,3,'food')
     elif kind=='tteokbokki':
         box(14,48,70,32,26,4,'stone');box(16,50,66,28,30,1,'ink')
         for x,y in [(24,58),(36,65),(45,54),(54,70),(65,58),(72,69)]:
@@ -135,7 +144,7 @@ def stalls(kind,form):
     else:
         rod((50,61,26),(50,61,29),23,'ink',24)
         for x,y in [(37,58),(49,49),(49,72),(62,61)]:
-            oval(x,y,30,7,6,2,'wall')
+            oval(x,y,30,7,6,2,'food')
         rod((62,61,31),(62,61,33),5,'trim');rod((62,61,33),(62,61,39),1.3)
 
 
@@ -178,7 +187,7 @@ def shops(kind,form):
     elif kind=='record-shop':
         if form==1:
             outline=[(6,10),(92,10),(92,58),(73,78),(6,78)]
-            slab(outline,0,37,'glass');slab(outline,29,8,'roof')
+            slab(outline,0,8,'wall');slab(outline,8,21,'glass');slab(outline,29,8,'roof')
             box(12,78,15,1,0,25,'ink')
         else:
             building(8,10,84,66,31);box(6,8,88,70,31,5,'roof')
@@ -247,7 +256,7 @@ def planting(x,y,rx,ry,z,h):
         for i in range(n):
             j=(i+1)%n
             faces.append((start+i,start+j,start+n+j,start+n+i))
-    surface(foot+rim+crown,faces,'glass')
+    surface(foot+rim+crown,faces,'leaves')
 
 
 def pine(x,y,h,r):
@@ -257,9 +266,13 @@ def pine(x,y,h,r):
 
 
 def gardens(kind,form):
-    box(4,4,92,92,0,1,'wall')
+    box(4,4,92,92,0,1,'grass')
+    # Keep the path open between the two low, street-facing planter walls.
+    for x in (6,63):
+        box(x,84,31,9,1,9,'planter')
+        box(x+1,85,29,7,10,1,'grass')
     for i in range(3):
-        box(40+i*2,83-i*12,19,7,1,1,'roof')
+        box(40+i*2,83-i*12,19,7,1,1,'path')
     if kind=='pine-garden':
         trees=([(34,29,78,27),(69,38,55,22),(23,60,45,19)] if form==1
                else [(54,32,82,38),(22,59,37,17)])
@@ -277,7 +290,7 @@ def gardens(kind,form):
         for x,y,rx,ry,h in crowns:
             planting(x,y,rx,ry,2,h)
             for dx,dy in [(-.34,.15),(.19,.4),(.42,.05)]:
-                oval(x+dx*rx,y+dy*ry,h+1,2.7,2.7,2.8,'ink')
+                oval(x+dx*rx,y+dy*ry,h+1,2.7,2.7,2.8,'berryglass')
         if form==2:
             for x in (16,84):box(x,22,3,4,2,45,'stone')
             box(14,21,75,5,44,4,'stone')
@@ -321,6 +334,12 @@ def export(venue):
     make={'노점':stalls,'동네 상점':shops,'겨울 가정집':houses,'겨울 정원':gardens}[venue['category']]
     box(0,0,100,100,-1,1,'ground')
     make(kind,int(form))
+    if venue['category'] == '겨울 정원':
+        extra, polygons, roles = garden_ornament(venue['id'])
+        offset = len(vertices)
+        vertices.extend(extra)
+        faces.extend([[offset + i for i in face] for face in polygons])
+        slots.extend(list(PALETTE).index(role) for role in roles)
     mesh=bpy.data.meshes.new(venue['id'])
     mesh.from_pydata(vertices,[],faces)
     mesh.update()
@@ -342,10 +361,10 @@ def export(venue):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for name,color in PALETTE.items():
     mat=bpy.data.materials.new(name)
-    srgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
+    srgb=[int(color[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in srgb]
     mat.diffuse_color=(*linear,1)
     mat.roughness=1
     materials[name]=mat
-for venue in json.loads((ASSETS/'manifest.json').read_text())['venues']:
+for venue in manifest['venues']:
     export(venue)

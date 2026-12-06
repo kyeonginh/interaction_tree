@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "projection": {
     "tileSize": [
       100,
@@ -345,5 +345,31 @@
         0
       ]
     ]
-  }
+  },
+  "colorways": [
+    {
+      "id": "coral",
+      "name": "코랄 레드",
+      "roof": "DE3D44",
+      "wall": "F3C2A6",
+      "planter": "DE3D44",
+      "ribbon": "DE3D44"
+    },
+    {
+      "id": "fir",
+      "name": "전나무 그린",
+      "roof": "176258",
+      "wall": "AAD0B8",
+      "planter": "176258",
+      "ribbon": "AAD0B8"
+    },
+    {
+      "id": "peach",
+      "name": "살구 피치",
+      "roof": "F8AF94",
+      "wall": "A9574D",
+      "planter": "F8AF94",
+      "ribbon": "F8AF94"
+    }
+  ]
 }
