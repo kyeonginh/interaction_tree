@@ -1,0 +1,17 @@
+{
+  "roads": [[-3,0],[-2,0],[-1,0],[0,0],[0,1],[0,2],[0,3],[0,4]],
+  "slots": [
+    {"col":-3,"row":-1,"quarterTurn":0,"mixed":"bungeoppang-1","market":"bungeoppang-1"},
+    {"col":-2,"row":-1,"quarterTurn":0,"mixed":"bakery-1","market":"eomuk-1"},
+    {"col":-1,"row":-1,"quarterTurn":0,"mixed":"bookstore-1","market":"tteokbokki-2"},
+    {"col":0,"row":-1,"quarterTurn":0,"mixed":"attic-house-2","market":"hotteok-1"},
+    {"col":-1,"row":1,"quarterTurn":1,"mixed":"florist-1","market":"tteokbokki-1"},
+    {"col":-1,"row":2,"quarterTurn":1,"mixed":"record-shop-1","market":"hotteok-2"},
+    {"col":-1,"row":3,"quarterTurn":1,"mixed":"eomuk-1","market":"eomuk-2"},
+    {"col":-1,"row":4,"quarterTurn":1,"mixed":"bakery-2","market":"bungeoppang-2"},
+    {"col":-3,"row":1,"quarterTurn":2,"mixed":"courtyard-house-1","market":"hotteok-1"},
+    {"col":-2,"row":1,"quarterTurn":2,"mixed":"birch-garden-2","market":"tteokbokki-2"},
+    {"col":1,"row":1,"quarterTurn":3,"mixed":"pine-garden-1","market":"bungeoppang-1"},
+    {"col":1,"row":2,"quarterTurn":3,"mixed":"stone-garden-2","market":"eomuk-1"}
+  ]
+}
