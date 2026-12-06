@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="202" viewBox="-102 -100 204 202">
+  <title>2층 양옥 1 · 평지붕 발코니</title>
+  <g id="ground">
+    <polygon points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00" fill="#DCD9D0" />
+    <polyline points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00 0.00,0.00" stroke="#B4B1A8" stroke-width="0.65" fill="none" stroke-linejoin="round" />
+  </g>
+  <g id="venue">
+    <polygon points="-71.00,43.50 11.00,84.50 11.00,53.50 -71.00,12.50" fill="#B0ADA4" />
+    <polygon points="81.00,49.50 11.00,84.50 11.00,53.50 81.00,18.50" fill="#827F78" />
+    <polygon points="-1.00,-22.50 81.00,18.50 11.00,53.50 -71.00,12.50" fill="#D7D4CA" />
+    <polygon points="-61.16,35.42 -41.48,45.26 -41.48,31.26 -61.16,21.42" fill="#FAF8F3" />
+    <polygon points="-59.36,34.52 -43.28,42.56 -43.28,32.16 -59.36,24.12" fill="#E4E1D8" />
+    <path d="M-50.5328,39.733599999999996L-50.5328,27.733599999999996" fill="none" stroke="#827F78" stroke-width="1.6" stroke-linecap="round" />
+    <polygon points="-24.26,66.87 -15.65,71.17 -15.65,48.17 -24.26,43.87" fill="#F4F2EB" />
+    <polygon points="-29.26,68.37 -18.65,73.67 -18.65,71.67 -29.26,66.37" fill="#B0ADA4" />
+    <polygon points="-14.65,71.67 -18.65,73.67 -18.65,71.67 -14.65,69.67" fill="#827F78" />
+    <polygon points="-25.26,64.37 -14.65,69.67 -18.65,71.67 -29.26,66.37" fill="#FAF8F3" />
+    <polygon points="64.20,43.90 50.20,50.90 50.20,35.90 64.20,28.90" fill="#E4E1D8" />
+    <polygon points="-78.00,14.00 8.00,57.00 8.00,54.00 -78.00,11.00" fill="#B0ADA4" />
+    <polygon points="85.00,18.50 8.00,57.00 8.00,54.00 85.00,15.50" fill="#827F78" />
+    <polygon points="-1.00,-27.50 85.00,15.50 8.00,54.00 -78.00,11.00" fill="#D7D4CA" />
+    <polygon points="-34.00,8.00 29.00,39.50 29.00,11.50 -34.00,-20.00" fill="#B0ADA4" />
+    <polygon points="76.00,16.00 29.00,39.50 29.00,11.50 76.00,-12.00" fill="#827F78" />
+    <polygon points="13.00,-43.50 76.00,-12.00 29.00,11.50 -34.00,-20.00" fill="#D7D4CA" />
+    <polygon points="-29.00,2.50 17.00,25.50 17.00,11.50 -29.00,-11.50" fill="#454540" />
+    <polygon points="-38.00,-20.00 29.00,13.50 29.00,10.50 -38.00,-23.00" fill="#B0ADA4" />
+    <polygon points="80.00,-12.00 29.00,13.50 29.00,10.50 80.00,-15.00" fill="#827F78" />
+    <polygon points="13.00,-48.50 80.00,-15.00 29.00,10.50 -38.00,-23.00" fill="#D7D4CA" />
+    <polyline points="-69.00,11.50 -69.00,1.50" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="-56.00,18.00 -56.00,8.00" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="-42.00,25.00 -42.00,15.00" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="-28.00,32.00 -28.00,22.00" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="-14.00,39.00 -14.00,29.00" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="1.00,46.50 1.00,36.50" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="10.00,51.00 10.00,41.00" stroke="#F4F2EB" stroke-width="1.9" fill="none" stroke-linejoin="round" />
+    <polyline points="-70.00,1.00 10.00,41.00 30.00,31.00" stroke="#827F78" stroke-width="2" fill="none" stroke-linejoin="round" />
+  </g>
+</svg>

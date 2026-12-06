@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="202" viewBox="-102 -100 204 202">
+  <title>오뎅 1 · 맞배 천막</title>
+  <g id="ground">
+    <polygon points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00" fill="#DCD9D0" />
+    <polyline points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00 0.00,0.00" stroke="#B4B1A8" stroke-width="0.65" fill="none" stroke-linejoin="round" />
+  </g>
+  <g id="venue">
+    <polygon points="-80.00,46.00 8.00,90.00 8.00,87.00 -80.00,43.00" fill="#B0ADA4" />
+    <polygon points="84.00,52.00 8.00,90.00 8.00,87.00 84.00,49.00" fill="#827F78" />
+    <polygon points="-4.00,5.00 84.00,49.00 8.00,87.00 -80.00,43.00" fill="#B0ADA4" />
+    <polygon points="-72.00,41.00 12.00,83.00 12.00,62.00 -72.00,20.00" fill="#B0ADA4" />
+    <polygon points="79.00,49.50 12.00,83.00 12.00,62.00 79.00,28.50" fill="#827F78" />
+    <polygon points="-5.00,-13.50 79.00,28.50 12.00,62.00 -72.00,20.00" fill="#F4F2EB" />
+    <polygon points="-8.00,-10.00 -6.00,-9.00 -6.00,-52.00 -8.00,-53.00" fill="#FAF8F3" />
+    <polygon points="-3.00,-10.50 -6.00,-9.00 -6.00,-52.00 -3.00,-53.50" fill="#D7D4CA" />
+    <polygon points="-5.00,-54.50 -3.00,-53.50 -6.00,-52.00 -8.00,-53.00" fill="#FAF8F3" />
+    <polygon points="70.00,29.00 72.00,30.00 72.00,-13.00 70.00,-14.00" fill="#FAF8F3" />
+    <polygon points="75.00,28.50 72.00,30.00 72.00,-13.00 75.00,-14.50" fill="#D7D4CA" />
+    <polygon points="73.00,-15.50 75.00,-14.50 72.00,-13.00 70.00,-14.00" fill="#FAF8F3" />
+    <polygon points="-84.00,26.00 0.00,68.00 0.00,65.00 -84.00,23.00" fill="#F4F2EB" />
+    <polygon points="56.00,40.00 0.00,68.00 0.00,65.00 56.00,37.00" fill="#827F78" />
+    <polygon points="-28.00,-5.00 56.00,37.00 0.00,65.00 -84.00,23.00" fill="#D7D4CA" />
+    <polygon points="-71.00,21.50 4.00,59.00 4.00,54.00 -71.00,16.50" fill="#B0ADA4" />
+    <polygon points="46.00,38.00 4.00,59.00 4.00,54.00 46.00,33.00" fill="#827F78" />
+    <polygon points="-29.00,-4.50 46.00,33.00 4.00,54.00 -71.00,16.50" fill="#D7D4CA" />
+    <polygon points="-29.00,-1.50 40.00,33.00 4.00,51.00 -65.00,16.50" fill="#827F78" />
+    <polyline points="-38.00,10.00 -30.00,-17.00" stroke="#454540" stroke-width="2.6" fill="none" stroke-linejoin="round" />
+    <ellipse cx="-37" cy="8.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="-33" cy="4.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="-35" cy="-2.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <polyline points="-16.00,21.00 -8.00,-6.00" stroke="#454540" stroke-width="2.6" fill="none" stroke-linejoin="round" />
+    <ellipse cx="-15" cy="19.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="-11" cy="15.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="-13" cy="8.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <polyline points="6.00,32.00 14.00,5.00" stroke="#454540" stroke-width="2.6" fill="none" stroke-linejoin="round" />
+    <ellipse cx="7" cy="30.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="11" cy="26.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <ellipse cx="9" cy="19.5" rx="6.7" ry="3.9" fill="#F4F2EB" />
+    <polygon points="-4.00,-63.00 86.00,-18.00 72.00,-21.00 -18.00,-66.00" fill="#F4F2EB" />
+    <polygon points="-18.00,-66.00 72.00,-21.00 55.00,3.50 -35.00,-41.50" fill="#D7D4CA" />
+    <polygon points="86.00,-18.00 72.00,-21.00 55.00,3.50" fill="#B0ADA4" />
+  </g>
+</svg>

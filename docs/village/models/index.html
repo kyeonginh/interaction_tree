@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>겨울 마을 · 외형 회전 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e6df;color:#282c2a;font:16px system-ui,sans-serif}main{width:min(100%,880px);margin:auto;padding:24px}h1{font-size:clamp(22px,5vw,32px);margin:0 0 18px}canvas{width:100%;height:min(55vh,460px);display:block;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}select,button{font:inherit;padding:8px 12px;border:1px solid #96968b;background:#f7f5ee;color:inherit;border-radius:5px}p{font-size:14px}output{display:block;min-height:1.4em}
+</style>
+<main><h1>겨울 마을 · 외형 회전 검토</h1>
+<label>장소 <select id="venue"></select></label>
+<canvas aria-label="드래그로 둘러보는 장소 모형"></canvas>
+<section><button id="left">시점 −45°</button><button id="right">시점 +45°</button><button id="turn">건물 90° 회전</button></section>
+<p>좌우로 드래그해 둘러보세요. 바닥의 띠는 길이에요.</p><output aria-live="polite"></output></main>
+<script id="offline-data" type="application/json">null</script>
+<script type="module">
+const offline=JSON.parse(document.querySelector('#offline-data').textContent);
+const canvas=document.querySelector('canvas'), status=document.querySelector('output'), select=document.querySelector('select');
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false});
+async function start(){
+  if(!gl) throw new Error('이 기기에서 WebGL을 열 수 없어요.');
+  const base='../assets/venues/';
+  const config=offline?.manifest ?? await (await fetch(base+'manifest.json')).json();
+  const program=gl.createProgram();
+  function attach(type,source){
+    const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+  }
+  attach(gl.VERTEX_SHADER,`
+    attribute vec3 pos,normal; uniform float view,turn,aspect; uniform vec3 tint; varying vec3 rgb;
+    vec3 spin(vec3 p,float a){return vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);}
+    void main(){
+      vec3 world=spin(pos,turn); vec3 p=spin(world,-view); p.y-=.22;
+      float y=.866*p.y-.5*p.z; float depth=.5*p.y+.866*p.z;
+      float s=1.65*min(aspect,1.0);
+      gl_Position=vec4(p.x*s/aspect,y*s,-depth*.5,1.);
+      float light=.65+.38*max(dot(spin(normal,turn),normalize(vec3(-.35,.86,.6))),0.);
+      rgb=pow(tint*light,vec3(1./2.2));
+    }`);
+  attach(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 rgb;void main(){gl_FragColor=vec4(rgb,1.);}');
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
+  const loc=Object.fromEntries(['view','turn','aspect','tint'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  const pos=gl.getAttribLocation(program,'pos'), norm=gl.getAttribLocation(program,'normal');
+  gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(norm);
+  function buffer(target,data){
+    const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;
+  }
+  const road={positions:buffer(gl.ARRAY_BUFFER,new Float32Array([-.66,-.012,.50,.66,-.012,.50,.66,-.012,.77,-.66,-.012,.77])),
+    normals:buffer(gl.ARRAY_BUFFER,new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0])),indices:buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3])),count:6,type:gl.UNSIGNED_SHORT,color:[.23,.26,.23]};
+  let meshes=[], view=Math.PI/4, quarter=0, request=0;
+  function drawPart(m){
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.positions);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.normals);gl.vertexAttribPointer(norm,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.indices);gl.uniform3fv(loc.tint,m.color);gl.drawElements(gl.TRIANGLES,m.count,m.type,0);
+  }
+  function draw(){
+    const size=Math.min(devicePixelRatio,2);
+    const w=Math.round(canvas.clientWidth*size),h=Math.round(canvas.clientHeight*size);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    gl.viewport(0,0,w,h);gl.clearColor(.914,.902,.875,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(loc.aspect,w/h);gl.uniform1f(loc.view,view);
+    gl.uniform1f(loc.turn,0);drawPart(road);
+    gl.uniform1f(loc.turn,quarter*Math.PI/2);meshes.forEach(drawPart);
+  }
+  async function load(){
+    const seq=++request;
+    const venue=config.venues.find(v=>v.id===select.value);
+    const data=offline ? Uint8Array.from(atob(offline.models[venue.id]),c=>c.charCodeAt(0)).buffer : await (await fetch(base+venue.model)).arrayBuffer();
+    if(seq!==request)return;
+    const n=new DataView(data).getUint32(12,true);
+    const model=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,n)));
+    function read(index,target){
+      const acc=model.accessors[index], slice=model.bufferViews[acc.bufferView];
+      return buffer(target,new Uint8Array(data,28+n+(slice.byteOffset??0),slice.byteLength));
+    }
+    for(const m of meshes)for(const b of [m.positions,m.normals,m.indices])gl.deleteBuffer(b);
+    // The venue exporter writes one identity node, packed float attributes and 16-bit indices.
+    meshes=model.meshes[0].primitives.map(p=>({
+      positions:read(p.attributes.POSITION,gl.ARRAY_BUFFER),normals:read(p.attributes.NORMAL,gl.ARRAY_BUFFER),
+      indices:read(p.indices,gl.ELEMENT_ARRAY_BUFFER),count:model.accessors[p.indices].count,type:model.accessors[p.indices].componentType,
+      color:model.materials[p.material].pbrMetallicRoughness.baseColorFactor.slice(0,3)
+    }));
+    quarter=0;view=Math.PI/4;update();
+  }
+  function update(){draw();status.textContent='건물 방향 '+quarter*90+'° · 시점 '+((Math.round(view*180/Math.PI)%360+360)%360)+'°';}
+  for(const v of config.venues)select.add(new Option(v.name+' '+v.form+' · '+v.label,v.id));
+  select.value='bakery-1';select.onchange=()=>load().catch(report);
+  document.querySelector('#left').onclick=()=>{view-=Math.PI/4;update();};
+  document.querySelector('#right').onclick=()=>{view+=Math.PI/4;update();};
+  document.querySelector('#turn').onclick=()=>{quarter=(quarter+1)%4;update();};
+  let last=null;
+  canvas.onpointerdown=e=>{last=e.clientX;canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(last!==null){view-=(e.clientX-last)*.012;last=e.clientX;update();}};
+  canvas.onlostpointercapture=()=>{last=null;};
+  new ResizeObserver(draw).observe(canvas);await load();
+}
+function report(e){status.textContent=e.message;}
+start().catch(report);
+</script></html>

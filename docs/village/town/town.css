@@ -1,0 +1,16 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--snow);font:16px system-ui,sans-serif}main{max-width:1800px;margin:auto}
+header,#review,footer{padding-inline:clamp(1rem,3vw,3rem);display:flex;align-items:center;gap:1rem 2rem;flex-wrap:wrap}
+header{padding-top:1.5rem}h1{font-size:clamp(21px,2.2vw,32px);margin:0 auto 0 0;letter-spacing:-.045em}
+fieldset{display:flex;gap:3px;border:0;margin:0;padding:0}legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+button{background:transparent;color:inherit;border:1px solid #71968b;border-radius:3px;padding:8px 12px;font:inherit;cursor:pointer}
+button[aria-pressed=true],#purchase{color:#123f39;background:var(--peach);border-color:var(--peach)}
+:focus-visible{outline:3px solid var(--light);outline-offset:2px}
+#scene{display:block;position:relative;isolation:isolate}#scene img{display:block;width:100%;height:auto}
+#snowLayer,#flakes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#snowLayer{opacity:0}
+#review{justify-content:space-between} .snow-controls,.palette{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+input[type=range]{accent-color:var(--peach);width:min(180px,35vw)}#purchases{font-variant-numeric:tabular-nums}
+.palette{font-size:13px;color:#e1e9db}.palette span{display:inline-flex;align-items:center;gap:5px}.palette span:before{content:"";width:17px;height:17px;background:var(--chip);border:1px solid #ffffff50}
+footer{justify-content:space-between;padding-block:1.1rem 2rem;font-size:14px;color:#d0dfcc}a{color:inherit}
+dialog{background:var(--night);color:var(--snow);width:96vw;max-width:none;border:1px solid #71968b;padding:.7rem}dialog::backdrop{background:#061c19bc}dialog div{overflow:auto;max-height:78vh}dialog img{display:block;width:max(100%,1500px)}dialog button{margin-bottom:.5rem}
+@media(max-width:640px){header{gap:.6rem}h1{width:100%}button{font-size:14px}footer{font-size:13px}.snow-controls,.palette{gap:.5rem}#review{gap:1.2rem;padding-top:.7rem}}

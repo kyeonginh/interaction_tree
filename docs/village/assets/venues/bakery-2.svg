@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="202" viewBox="-102 -100 204 202">
+  <title>빵집 2 · 굴뚝과 맞배지붕</title>
+  <g id="ground">
+    <polygon points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00" fill="#DCD9D0" />
+    <polyline points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00 0.00,0.00" stroke="#B4B1A8" stroke-width="0.65" fill="none" stroke-linejoin="round" />
+  </g>
+  <g id="venue">
+    <polygon points="-68.00,43.00 13.00,83.50 13.00,43.50 -68.00,3.00" fill="#B0ADA4" />
+    <polygon points="81.00,49.50 13.00,83.50 13.00,43.50 81.00,9.50" fill="#827F78" />
+    <polygon points="0.00,-31.00 81.00,9.50 13.00,43.50 -68.00,3.00" fill="#D7D4CA" />
+    <polygon points="-64.00,44.00 -48.00,52.00 -48.00,23.80 -64.00,15.80" fill="#454540" />
+    <polygon points="-43.00,45.50 8.00,71.00 8.00,49.40 -43.00,23.90" fill="#454540" />
+    <polygon points="-41.20,44.40 6.20,68.10 6.20,50.50 -41.20,26.80" fill="#827F78" />
+    <polygon points="73.00,40.50 59.00,47.50 59.00,30.50 73.00,23.50" fill="#B0ADA4" />
+    <polygon points="-71.00,2.50 13.00,44.50 -29.00,-5.50" fill="#B0ADA4" />
+    <polygon points="0.00,-35.00 44.00,-42.00 -31.00,-4.50 -75.00,2.50" fill="#F4F2EB" />
+    <polygon points="44.00,-42.00 88.00,9.00 13.00,46.50 -31.00,-4.50" fill="#D7D4CA" />
+    <polygon points="35.00,2.50 47.00,8.50 47.00,-18.50 35.00,-24.50" fill="#B0ADA4" />
+    <polygon points="59.00,2.50 47.00,8.50 47.00,-18.50 59.00,-24.50" fill="#827F78" />
+    <polygon points="47.00,-30.50 59.00,-24.50 47.00,-18.50 35.00,-24.50" fill="#D7D4CA" />
+    <polygon points="31.00,-24.50 47.00,-16.50 47.00,-19.50 31.00,-27.50" fill="#B0ADA4" />
+    <polygon points="63.00,-24.50 47.00,-16.50 47.00,-19.50 63.00,-27.50" fill="#827F78" />
+    <polygon points="47.00,-35.50 63.00,-27.50 47.00,-19.50 31.00,-27.50" fill="#D7D4CA" />
+    <g transform="matrix(1 .5 0 -1 -77 38.5)">
+      <rect x="10" y="0" width="77" height="36" fill="#B0ADA4" />
+      <path d="M12 2V16a16 16 0 0 0 32 0V2Z" fill="#F4F2EB" />
+      <path d="M17 4V16a11 11 0 0 0 22 0V4Z" fill="#454540" />
+      <rect x="47" y="7" width="38" height="25" fill="#454540" />
+      <ellipse cx="57" cy="15" rx="8" ry="6" fill="#F4F2EB" />
+      <path d="M54 18l6 -4m-6 0l6 4" fill="none" stroke="#827F78" />
+      <ellipse cx="74" cy="15" rx="8" ry="6" fill="#F4F2EB" />
+      <path d="M71 18l6 -4m-6 0l6 4" fill="none" stroke="#827F78" />
+      <rect x="46" y="6" width="40" height="4" fill="#D7D4CA" />
+    </g>
+  </g>
+</svg>
