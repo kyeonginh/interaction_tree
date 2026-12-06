@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "projection": {
     "tileSize": [
       100,
@@ -35,7 +35,8 @@
       "name": "붕어빵",
       "form": 1,
       "label": "차양 매대",
-      "file": "bungeoppang-1.svg"
+      "file": "bungeoppang-1.svg",
+      "model": "models/bungeoppang-1.glb"
     },
     {
       "id": "bungeoppang-2",
@@ -43,7 +44,8 @@
       "name": "붕어빵",
       "form": 2,
       "label": "맞배 키오스크",
-      "file": "bungeoppang-2.svg"
+      "file": "bungeoppang-2.svg",
+      "model": "models/bungeoppang-2.glb"
     },
     {
       "id": "eomuk-1",
@@ -51,7 +53,8 @@
       "name": "오뎅",
       "form": 1,
       "label": "맞배 천막",
-      "file": "eomuk-1.svg"
+      "file": "eomuk-1.svg",
+      "model": "models/eomuk-1.glb"
     },
     {
       "id": "eomuk-2",
@@ -59,7 +62,8 @@
       "name": "오뎅",
       "form": 2,
       "label": "짧은 천 커튼",
-      "file": "eomuk-2.svg"
+      "file": "eomuk-2.svg",
+      "model": "models/eomuk-2.glb"
     },
     {
       "id": "tteokbokki-1",
@@ -67,7 +71,8 @@
       "name": "떡볶이",
       "form": 1,
       "label": "평지붕 가판",
-      "file": "tteokbokki-1.svg"
+      "file": "tteokbokki-1.svg",
+      "model": "models/tteokbokki-1.glb"
     },
     {
       "id": "tteokbokki-2",
@@ -75,7 +80,8 @@
       "name": "떡볶이",
       "form": 2,
       "label": "아치형 천막",
-      "file": "tteokbokki-2.svg"
+      "file": "tteokbokki-2.svg",
+      "model": "models/tteokbokki-2.glb"
     },
     {
       "id": "hotteok-1",
@@ -83,7 +89,8 @@
       "name": "호떡",
       "form": 1,
       "label": "파라솔 매대",
-      "file": "hotteok-1.svg"
+      "file": "hotteok-1.svg",
+      "model": "models/hotteok-1.glb"
     },
     {
       "id": "hotteok-2",
@@ -91,7 +98,8 @@
       "name": "호떡",
       "form": 2,
       "label": "덧차양 매대",
-      "file": "hotteok-2.svg"
+      "file": "hotteok-2.svg",
+      "model": "models/hotteok-2.glb"
     },
     {
       "id": "bakery-1",
@@ -99,7 +107,8 @@
       "name": "빵집",
       "form": 1,
       "label": "곡면 지붕",
-      "file": "bakery-1.svg"
+      "file": "bakery-1.svg",
+      "model": "models/bakery-1.glb"
     },
     {
       "id": "bakery-2",
@@ -107,7 +116,8 @@
       "name": "빵집",
       "form": 2,
       "label": "굴뚝과 맞배지붕",
-      "file": "bakery-2.svg"
+      "file": "bakery-2.svg",
+      "model": "models/bakery-2.glb"
     },
     {
       "id": "bookstore-1",
@@ -115,7 +125,8 @@
       "name": "서점",
       "form": 1,
       "label": "외쪽지붕과 책 차양",
-      "file": "bookstore-1.svg"
+      "file": "bookstore-1.svg",
+      "model": "models/bookstore-1.glb"
     },
     {
       "id": "bookstore-2",
@@ -123,7 +134,8 @@
       "name": "서점",
       "form": 2,
       "label": "두 높이의 서가와 책 차양",
-      "file": "bookstore-2.svg"
+      "file": "bookstore-2.svg",
+      "model": "models/bookstore-2.glb"
     },
     {
       "id": "record-shop-1",
@@ -131,7 +143,8 @@
       "name": "음반 가게",
       "form": 1,
       "label": "모퉁이 창과 턴테이블",
-      "file": "record-shop-1.svg"
+      "file": "record-shop-1.svg",
+      "model": "models/record-shop-1.glb"
     },
     {
       "id": "record-shop-2",
@@ -139,7 +152,8 @@
       "name": "음반 가게",
       "form": 2,
       "label": "채광창과 턴테이블",
-      "file": "record-shop-2.svg"
+      "file": "record-shop-2.svg",
+      "model": "models/record-shop-2.glb"
     },
     {
       "id": "florist-1",
@@ -147,7 +161,8 @@
       "name": "꽃집",
       "form": 1,
       "label": "쌍둥이 온실",
-      "file": "florist-1.svg"
+      "file": "florist-1.svg",
+      "model": "models/florist-1.glb"
     },
     {
       "id": "florist-2",
@@ -155,7 +170,8 @@
       "name": "꽃집",
       "form": 2,
       "label": "사각 온실",
-      "file": "florist-2.svg"
+      "file": "florist-2.svg",
+      "model": "models/florist-2.glb"
     },
     {
       "id": "courtyard-house-1",
@@ -163,7 +179,8 @@
       "name": "마당집",
       "form": 1,
       "label": "ㄱ자 마당",
-      "file": "courtyard-house-1.svg"
+      "file": "courtyard-house-1.svg",
+      "model": "models/courtyard-house-1.glb"
     },
     {
       "id": "courtyard-house-2",
@@ -171,7 +188,8 @@
       "name": "마당집",
       "form": 2,
       "label": "ㄷ자 마당",
-      "file": "courtyard-house-2.svg"
+      "file": "courtyard-house-2.svg",
+      "model": "models/courtyard-house-2.glb"
     },
     {
       "id": "attic-house-1",
@@ -179,7 +197,8 @@
       "name": "다락집",
       "form": 1,
       "label": "외돌출 다락창",
-      "file": "attic-house-1.svg"
+      "file": "attic-house-1.svg",
+      "model": "models/attic-house-1.glb"
     },
     {
       "id": "attic-house-2",
@@ -187,7 +206,8 @@
       "name": "다락집",
       "form": 2,
       "label": "겹경사 지붕과 두 다락창",
-      "file": "attic-house-2.svg"
+      "file": "attic-house-2.svg",
+      "model": "models/attic-house-2.glb"
     },
     {
       "id": "row-house-1",
@@ -195,7 +215,8 @@
       "name": "연립주택",
       "form": 1,
       "label": "맞배지붕 세 채",
-      "file": "row-house-1.svg"
+      "file": "row-house-1.svg",
+      "model": "models/row-house-1.glb"
     },
     {
       "id": "row-house-2",
@@ -203,7 +224,8 @@
       "name": "연립주택",
       "form": 2,
       "label": "계단식 세 채",
-      "file": "row-house-2.svg"
+      "file": "row-house-2.svg",
+      "model": "models/row-house-2.glb"
     },
     {
       "id": "terrace-house-1",
@@ -211,7 +233,8 @@
       "name": "2층 양옥",
       "form": 1,
       "label": "평지붕 발코니",
-      "file": "terrace-house-1.svg"
+      "file": "terrace-house-1.svg",
+      "model": "models/terrace-house-1.glb"
     },
     {
       "id": "terrace-house-2",
@@ -219,7 +242,8 @@
       "name": "2층 양옥",
       "form": 2,
       "label": "맞배지붕 옆 테라스",
-      "file": "terrace-house-2.svg"
+      "file": "terrace-house-2.svg",
+      "model": "models/terrace-house-2.glb"
     },
     {
       "id": "pine-garden-1",
@@ -227,7 +251,8 @@
       "name": "소나무 정원",
       "form": 1,
       "label": "소나무 무리",
-      "file": "pine-garden-1.svg"
+      "file": "pine-garden-1.svg",
+      "model": "models/pine-garden-1.glb"
     },
     {
       "id": "pine-garden-2",
@@ -235,7 +260,8 @@
       "name": "소나무 정원",
       "form": 2,
       "label": "큰 소나무와 굽은 길",
-      "file": "pine-garden-2.svg"
+      "file": "pine-garden-2.svg",
+      "model": "models/pine-garden-2.glb"
     },
     {
       "id": "berry-garden-1",
@@ -243,7 +269,8 @@
       "name": "겨울 열매 정원",
       "form": 1,
       "label": "열매 관목",
-      "file": "berry-garden-1.svg"
+      "file": "berry-garden-1.svg",
+      "model": "models/berry-garden-1.glb"
     },
     {
       "id": "berry-garden-2",
@@ -251,7 +278,8 @@
       "name": "겨울 열매 정원",
       "form": 2,
       "label": "열매 덩굴 시렁",
-      "file": "berry-garden-2.svg"
+      "file": "berry-garden-2.svg",
+      "model": "models/berry-garden-2.glb"
     },
     {
       "id": "birch-garden-1",
@@ -259,7 +287,8 @@
       "name": "자작나무 정원",
       "form": 1,
       "label": "숲 사이 오솔길",
-      "file": "birch-garden-1.svg"
+      "file": "birch-garden-1.svg",
+      "model": "models/birch-garden-1.glb"
     },
     {
       "id": "birch-garden-2",
@@ -267,7 +296,8 @@
       "name": "자작나무 정원",
       "form": 2,
       "label": "두 나무숲과 쉼터",
-      "file": "birch-garden-2.svg"
+      "file": "birch-garden-2.svg",
+      "model": "models/birch-garden-2.glb"
     },
     {
       "id": "stone-garden-1",
@@ -275,7 +305,8 @@
       "name": "돌담 정원",
       "form": 1,
       "label": "돌담 안마당",
-      "file": "stone-garden-1.svg"
+      "file": "stone-garden-1.svg",
+      "model": "models/stone-garden-1.glb"
     },
     {
       "id": "stone-garden-2",
@@ -283,7 +314,36 @@
       "name": "돌담 정원",
       "form": 2,
       "label": "층층 돌담과 돌계단",
-      "file": "stone-garden-2.svg"
+      "file": "stone-garden-2.svg",
+      "model": "models/stone-garden-2.glb"
     }
-  ]
+  ],
+  "modelPlacement": {
+    "tileSize": 1,
+    "up": "+Y",
+    "front": "+Z",
+    "origin": "tile-center",
+    "gridAxes": {
+      "col": "+X",
+      "row": "+Z"
+    },
+    "roadOffsetByQuarterTurn": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        -1,
+        0
+      ]
+    ]
+  }
 }
