@@ -1,4 +1,4 @@
-"""Render the approved outskirts and lighting study at the two purchase endpoints."""
+"""Render the approved outskirts and lighting study for the 300- and 400-person purchase views."""
 
 import math
 import os
@@ -19,20 +19,15 @@ rng = random.Random(281)
 apply_street_design(
     vars(town),
     "A",
-    [
-        "8F313E",
-        "DE3D44",
-        "F8AF94",
-        "0D514B",
-        "E87766",
-        "C35952",
-        "FFDCAB",
-        "FFE9CD",
-    ],
+    [town.palette[k] for k in ("night", "red", "peach", "foliage", "road", "lot", "light", "snow")],
 )
 districts = [(x * 6, -y * 6) for x, y in town.plan["districts"]]
 admissions = town.plan["admissions"]["mixed"]
 assert len(admissions) == 400
+population = int(os.environ.get("TOWN_AUDIENCE", "400"))
+if population not in (300, 400):
+    raise ValueError("Supported population snapshots: 300 and 400")
+admissions = admissions[:population]
 for index, guest in enumerate(admissions, 1):
     building = bpy.data.objects.new(str(index), town.meshes[guest["venue"]])
     scene.collection.objects.link(building)
@@ -54,30 +49,53 @@ def mesh_object(name, points, faces, materials):
     return mesh
 
 
-# Carry the soil out beyond the lots, carrying the coral ground through gaps in the trees.
+# A single continuous surface carries the hillside into the village soil.
+root2 = math.sqrt(2)
+
+
+def smoothstep(value):
+    t = max(0, min(1, value))
+    return t * t * (3 - 2 * t)
+
+
+def ridge_height(u, v, d):
+    if d <= 0 or v >= -3 or u >= 4:
+        return 0
+    shoulder = smoothstep((4 - u) / 7) * smoothstep((-3 - v) / 6) * smoothstep(d / 3.25)
+    spine = -15.5 + 1.8 * math.sin((v + 10) * 0.24)
+    summit = 2.1 * math.exp(-(((u - spine) / 4.7) ** 2) - ((v + 17) / 10.5) ** 2)
+    saddle = 0.76 + 0.22 * math.sin(u * 0.49 + v * 0.18) + 0.18 * math.cos(v * 0.55)
+    return shoulder * (summit + saddle)
+
+
+def elevation_at(x, y):
+    return ridge_height((x + y) / root2, (x - y) / root2, distance_to_town(x, y))
+
+
+def blend(a, b, t):
+    return tuple(v + (w - v) * t for v, w in zip(a, b))
+
+
+soil, heath, snow_soil, snow_heath = map(town.color, ("CD6157", "446653", "BA797D", "A4A89B"))
 points, faces, tones, winter_tones = [], [], [], []
-for y in range(-62, 63):
-    for x in range(-62, 63):
+resolution = 249
+for row in range(resolution):
+    for col in range(resolution):
+        x, y = (col - 124) * 0.5, (row - 124) * 0.5
         d = distance_to_town(x, y)
-        t = min(1, d / (9 + 2.4 * math.sin(x * 0.49 + y * 0.25)))
-        t = t * t * (3 - 2 * t)
-        ripple = 0.5 + 0.5 * math.sin(x * 0.71 + math.sin(y * 0.4)) * math.cos(y * 0.37 + x * 0.08)
-
-        def tone(inner, outer):
-            a, b = town.color(inner), town.color(outer)
-            return tuple(
-                (v * (1 - t) + w * t) * (1 + (ripple - 0.5) * 0.14 * (1 - t))
-                for v, w in zip(a[:3], b[:3])
-            ) + (1,)
-
-        tones.append(tone("CD6157", "A84045"))
-        winter_tones.append(tone("BA797D", "96424B"))
+        z = ridge_height((x + y) / root2, (x - y) / root2, d)
+        growth = smoothstep(d / (2.1 + 0.45 * math.cos(x * 0.58 + y * 0.4)))
+        variation = 0.93 + 0.07 * math.sin(x * 0.81 + math.sin(y * 0.61)) * math.cos(y * 0.66)
+        for colors, inner, outer in ((tones, soil, heath), (winter_tones, snow_soil, snow_heath)):
+            shade = blend(inner, outer, growth)
+            colors.append(tuple(c * variation for c in shade[:3]) + (1,))
         i = len(points)
-        points.append((x, y, -0.065))
-        if x > -62 and y > -62:
-            faces.append((i - 126, i - 125, i, i - 1))
+        points.append((x, y, z - 0.065))
+        if row and col:
+            faces.append((i - resolution - 1, i - resolution, i, i - 1))
 terrain = town.material("코랄빛 들판", "C35A54")
-land = mesh_object("들판", points, faces, [terrain])
+land = mesh_object("숲 비탈과 들판", points, faces, [terrain])
+land.polygons.foreach_set("use_smooth", [True] * len(faces))
 bs = terrain.node_tree.nodes["Principled BSDF"]
 for name, colors in [("Bare", tones), ("Snow", winter_tones)]:
     attr = land.color_attributes.new(name=name, type="FLOAT_COLOR", domain="POINT")
@@ -92,25 +110,38 @@ terrain.node_tree.links.new(mix.outputs[0], bs.inputs["Base Color"])
 # Gentle bends break the isometric grid only after a road leaves the last occupied block.
 paths = [
     [(-15, -9), (-17, -9), (-19.7, -8.6), (-21.8, -8.9), (-25, -11), (-29, -12), (-38, -14)],
-    [(-15, 9), (-18, 9), (-21, 9.7), (-23, 11.1), (-26, 12), (-28, 12.3)],
+    [
+        (-21, 9),
+        (-22.1, 9),
+        (-23.2, 9.34),
+        (-24.15, 10.12),
+        (-25.55, 10.5),
+        (-26.8, 10.35),
+        (-29, 11.25),
+    ],
 ]
-lane = town.material("외곽 골목", "D7675C")
-town.add_snow(lane, town.control, town.color("9E8392"), 0.26, 0.46)
+lane = town.material("다져진 흙길", "BD8A6D")
+town.add_snow(lane, town.control, town.color("CEB9A3"), 0.26, 0.44)
 for route in paths:
     pts, quads = [], []
-    for i, (x, y) in enumerate(route):
-        dx, dy = Vector(route[min(i + 1, len(route) - 1)]) - Vector(route[max(i - 1, 0)])
-        n = Vector((-dy, dx)).normalized() * (0.48 - i * 0.022)
-        pts.extend([(x + n.x, y + n.y, -0.018), (x - n.x, y - n.y, -0.018)])
+    samples = []
+    for start, end in zip(route, route[1:]):
+        a, b = Vector(start), Vector(end)
+        steps = math.ceil((b - a).length / 0.32)
+        samples.extend(a.lerp(b, j / steps) for j in range(steps))
+    samples.append(Vector(route[-1]))
+    for i, (x, y) in enumerate(samples):
+        dx, dy = samples[min(i + 1, len(samples) - 1)] - samples[max(i - 1, 0)]
+        n = Vector((-dy, dx)).normalized() * (0.54 - 0.20 * i / (len(samples) - 1))
+        for px, py in ((x + n.x, y + n.y), (x - n.x, y - n.y)):
+            pts.append((px, py, elevation_at(px, py) - 0.018))
         if i:
             quads.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
     mesh_object("이어지는 길", pts, quads, [lane])
 
+
 # Across the front, a bank opens onto water. Screen-oriented coordinates let
 # its shape follow the village from this fixed overhead camera.
-root2 = math.sqrt(2)
-
-
 def world(u, v, z):
     return (u + v) / root2, (u - v) / root2, z
 
@@ -142,8 +173,8 @@ def bank(u):
     return shoreline[-1][1]
 
 
-water = town.material("겨울 물가", "356864")
-shoal = town.material("얕은 물", "588B7D")
+water = town.material("겨울 바다", "316D91")
+shoal = town.material("얕은 물", "519CA4")
 rock = town.material("돌 둔덕", "AA8176")
 town.add_snow(rock, town.control, town.color("F6DCC6"), 0.13, 0.82)
 ground_bank = town.material("물가 흙길", "CE7F69")
@@ -173,7 +204,7 @@ shore = mesh_object("물가와 돌기슭", pts, faces, [ground_bank, rock, shoal
 shore.polygons.foreach_set("material_index", bands)
 # The camera-oriented (u,v) basis reverses winding.
 shore.flip_normals()
-ripple = town.material("물결", "8EADA2")
+ripple = town.material("물결", "9BC4C9")
 pts = []
 faces = []
 for _ in range(370):
@@ -185,51 +216,23 @@ for _ in range(370):
         world(u + a, v + b, 0.025) for a, b in [(-width, 0), (0, -0.042), (width, 0.04), (0, 0.028)]
     )
     faces.append((i + 3, i + 2, i + 1, i))
+# Broken wave crests run parallel to the actual shoreline.
+for j in range(95):
+    u0 = rng.uniform(-30, 30)
+    span = rng.uniform(0.5, 2.4)
+    offset = rng.uniform(0.65, 2.15)
+    start = len(pts)
+    for k in range(9):
+        f = k / 8
+        u = u0 + span * f
+        v = bank(u) + offset + 0.10 * math.sin(math.pi * f)
+        width = 0.008 + 0.034 * math.sin(math.pi * f)
+        pts.extend((world(u, v - width, 0.032), world(u, v + width, 0.032)))
+        n = start + 2 * k
+        if k:
+            faces.append((n - 2, n - 1, n + 1, n))
 mesh_object("잔물결", pts, faces, [ripple])
 
-
-# A two-level outcrop continues through the upper-left corner. The flatter
-# shelves can support pines; the broken rock faces remain visible between them.
-def smoothstep(value):
-    t = max(0, min(1, value))
-    return t * t * (3 - 2 * t)
-
-
-def ridge_height(u, v, d):
-    if u > 2 or v > -4 or d < 0.25:
-        return 0
-    profile = d + 0.64 * math.sin(u * 0.71 - v * 0.19) + 0.32 * math.cos(u * 0.93 + v * 0.61)
-    shoulder = smoothstep((-u + 2) / 5) * smoothstep((-v - 4) / 4)
-    return shoulder * (
-        1.22 * smoothstep((profile - 0.65) / 1.22)
-        + 1.58 * smoothstep((profile - 3.3) / 1.26)
-        + 0.42 * smoothstep((profile - 7.4) / 1.12)
-    )
-
-
-ridge_face = town.material("단층 바위", "9B7676")
-ridge_shelf = town.material("바위 위 이끼", "597266")
-town.add_snow(ridge_face, town.control, town.color("E1CBC2"), 0.23, 0.44)
-town.add_snow(ridge_shelf, town.control, town.color("EBDCCA"), 0.15, 0.75)
-pts = []
-faces = []
-bands = []
-nx, ny = 92, 92
-for j in range(ny):
-    for i in range(nx):
-        u, v = -40 + i * 0.49, -45 + j * 0.49
-        x, y, _ = world(u, v, 0)
-        h = ridge_height(u, v, distance_to_town(x, y))
-        pts.append((x, y, h - 0.06))
-        k = len(pts) - 1
-        if i and j:
-            for face in ((k - nx - 1, k, k - nx), (k - nx - 1, k - 1, k)):
-                levels = [pts[idx][2] for idx in face]
-                if max(levels) > 0.02:
-                    faces.append(face)
-                    bands.append(int(max(levels) - min(levels) < 0.20))
-ridge = mesh_object("북서쪽 바위 능선", pts, faces, [ridge_face, ridge_shelf])
-ridge.polygons.foreach_set("material_index", bands)
 
 # Angular boulders occupy the exposed shoreline and two breaks in the trees.
 cliffs = [(-19, -4, 2.1), (14, -16.5, 2.7), (17.4, -11, 2.0)]
@@ -248,7 +251,11 @@ def boulder(u, v, rx, ry, h):
         )
     for scale, z in [(1, 0), (0.90, 0.55), (0.57, 0.93)]:
         pts.extend(
-            world(u + a * scale, v + b * scale, 0.04 + h * (z + rng.uniform(-0.06, 0.06)))
+            world(
+                u + a * scale,
+                v + b * scale,
+                elevation_at(*world(u, v, 0)[:2]) + 0.04 + h * (z + rng.uniform(-0.06, 0.06)),
+            )
             for a, b in profile
         )
     for j in range(7):
@@ -271,6 +278,68 @@ for u, v, rad in cliffs:
             size = rng.uniform(0.42, 1.28)
             boulder(a, b, size, size * 0.78, size * 0.77)
 mesh_object("기슭과 숲 바위", pts, faces, [rock])
+
+
+# Change the surface and edges through the threshold. Short runs of edging
+# mark the outer bends, leaving openings and a clear walking width.
+def along_route(route, metres, lateral):
+    for a, b in zip(route, route[1:]):
+        start, end = Vector(a), Vector(b)
+        forward = (end - start).normalized()
+        length = (end - start).length
+        if metres <= length:
+            return start + forward * metres + Vector((-forward.y, forward.x)) * lateral
+        metres -= length
+    raise ValueError("Point lies beyond this trail")
+
+
+def trail_stone(route, distance, offset, length, width, height):
+    x, y = along_route(route, distance, offset)
+    boulder((x + y) / root2, (x - y) / root2, length, width, height)
+
+
+saved_rng = rng.getstate()
+rng.seed(751)
+rubble = town.material("숲길의 돌", "897C70")
+town.add_snow(rubble, town.control, town.color("E5D6C2"), 0.13, 0.70)
+pts, faces = [], []
+for index, route in enumerate(paths):
+    high_side = (1, -1)[index]
+    # Three larger weathered stones gather at the first turn.
+    for t, offset, radius in [
+        (1.52, 0.85, 0.35),
+        (1.87, 1.02, 0.43),
+        (2.21, 0.8, 0.20),
+        (3.9, 0.68, 0.22),
+        (4.31, 0.83, 0.32),
+        (4.66, 0.83, 0.18),
+    ]:
+        trail_stone(route, t, high_side * offset, radius, radius * 0.79, radius * 0.70)
+    # A short, broken retaining lip is aligned with the last houses.
+    for t in (0.20, 0.53, 0.92, 1.25, 2.86, 3.16):
+        trail_stone(
+            route, t, -high_side * rng.uniform(0.55, 0.67), rng.uniform(0.15, 0.23), 0.13, 0.14
+        )
+mesh_object("숲길 돌턱과 굽이 바위", pts, faces, [rubble])
+
+setts = town.material("출구 판석", "D9B39B")
+town.add_snow(setts, town.control, town.color("E9DCC5"), 0.25, 0.44)
+pts, faces = [], []
+for route in paths:
+    for t in (0.23, 0.56, 0.93, 1.34, 1.83, 2.41, 3.15, 4.08, 5.21, 6.65):
+        for off in (-0.25, 0.0, 0.25):
+            if t > 1.0 and rng.random() < min(0.7, t * 0.12):
+                continue
+            trail_stone(
+                route,
+                t + rng.uniform(-0.07, 0.07),
+                off + rng.uniform(-0.045, 0.045),
+                rng.uniform(0.095, 0.16),
+                rng.uniform(0.08, 0.13),
+                rng.uniform(0.014, 0.024),
+            )
+mesh_object("돌포장에서 자갈로 바뀌는 길", pts, faces, [setts])
+rng.setstate(saved_rng)
 
 # Three tiers and a shared trunk keep the surrounding woods in the venue models' idiom.
 forest_mats = [town.material("나무줄기", "53373E")]
@@ -370,7 +439,8 @@ def on_lane(x, y):
             a, b = Vector(start), Vector(end)
             direction = b - a
             fraction = max(0, min(1, (point - a).dot(direction) / direction.length_squared))
-            if (point - (a + fraction * direction)).length < 0.47:
+            opening = max(0, 1 - (point - Vector(route[0])).length / 6)
+            if (point - (a + fraction * direction)).length < 0.60 + 0.60 * opening:
                 return True
     return False
 
@@ -496,13 +566,14 @@ for x, y in [
     (-20.8, -8.16),
     (-24.5, -10.1),
     (-30, -11.75),
-    (-18, 9.45),
-    (-21.4, 10.35),
+    (-21.15, 9.53),
+    (-24.0, 10.55),
 ]:
-    town.box("등주", (x, y, 0.23), (0.055, 0.055, 0.55), forest_mats[0])
-    town.box("등불", (x, y, 0.57), (0.15, 0.15, 0.17), marker)
-    town.box("갓", (x, y, 0.68), (0.2, 0.2, 0.05), forest_mats[0])
-    existing.append(street_light(x, y, 0.48))
+    ground = elevation_at(x, y)
+    town.box("등주", (x, y, ground + 0.23), (0.055, 0.055, 0.55), forest_mats[0])
+    town.box("등불", (x, y, ground + 0.57), (0.15, 0.15, 0.17), marker)
+    town.box("갓", (x, y, ground + 0.68), (0.2, 0.2, 0.05), forest_mats[0])
+    existing.append(street_light(x, y, ground + 0.48))
 
 # Short covered market galleries on each side leave the four middle entries
 # open. They are plaza furnishings, outside the 400 admission slots.
@@ -568,7 +639,7 @@ for mat in bpy.data.materials:
     node = color_input.links[0].from_node
     if (
         node.type != "MIX_RGB"
-        or mat in (terrain, lane, rock, ground_bank, ridge_face, ridge_shelf)
+        or mat in (terrain, lane, rock, ground_bank, rubble, setts)
         or mat in forest_mats
         or mat in canopy_mats
     ):
@@ -587,7 +658,7 @@ for mat in bpy.data.materials:
     strength = node.inputs[0].links[0].from_node.inputs[1]
     strength.default_value *= 0.83 if roof else 0.68
 
-scene.cycles.samples = 16
+scene.cycles.samples = int(os.environ.get("TOWN_STUDY_SAMPLES", "16"))
 scene.cycles.sample_clamp_indirect = 2.0
 scene.cycles.max_bounces = 3
 scene.cycles.use_denoising = False
@@ -619,13 +690,13 @@ for a, b in districts:
 # Overlapping district edges have the same distance as an external edge;
 # distance is zeroed inside all lots before feathering the outer silhouette.
 t = np.clip(distance, 0, None)
-shade = 0.44 * np.clip((t + 0.04) / 1.65, 0, 1) + 0.44 * np.clip((t - 0.9) / 5.1, 0, 1)
+shade = 0.24 * np.clip(t / 3.0, 0, 1) + 0.34 * np.clip((t - 1.0) / 6.5, 0, 1)
 frame = np.maximum(abs((i + 0.5) / w - 0.5) * 2, abs((j + 0.5) / h - 0.5) * 2)
 shade += 0.10 * np.clip((frame - 0.78) / 0.22, 0, 1)
 mask = bpy.data.images.new("숲 바깥 그늘", width=w, height=h, float_buffer=True)
 mask.colorspace_settings.name = "Non-Color"
 rgba = np.ones((h, w, 4), dtype=np.float32)
-rgba[:, :, :3] = np.minimum(shade, 0.92)[:, :, None]
+rgba[:, :, :3] = np.minimum(shade, 0.66)[:, :, None]
 mask.pixels.foreach_set(rgba.ravel())
 mask.update()
 scene.use_nodes = True
@@ -638,14 +709,17 @@ scale = comp.nodes.new("CompositorNodeScale")
 scale.space = "RENDER_SIZE"
 comp.links.new(source.outputs["Image"], scale.inputs["Image"])
 falloff = comp.nodes.new("CompositorNodeMixRGB")
-falloff.inputs[2].default_value = town.color("39343E")
+falloff.blend_type = "MULTIPLY"
+falloff.inputs[2].default_value = (0.30, 0.40, 0.48, 1)
 comp.links.new(scale.outputs[0], falloff.inputs[0])
 comp.links.new(passes.outputs["Image"], falloff.inputs[1])
 final = comp.nodes.new("CompositorNodeComposite")
 comp.links.new(falloff.outputs[0], final.inputs[0])
 
-for purchases, dusk in [(0, 0), (120, 1)]:
-    town.snow_amount.default_value = dusk
+stages = {0: (0, 0), 8: (0.46, 0.20), 40: (0.71, 0.60), 120: (1, 1)}
+for purchases in map(int, os.environ.get("TOWN_PURCHASES", "0,8,40,120").split(",")):
+    depth, dusk = stages[purchases]
+    town.snow_amount.default_value = depth
     mix.inputs[0].default_value = dusk
     scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.46 - 0.13 * dusk
     town.sun.data.energy = 1.36 - 0.33 * dusk
@@ -659,5 +733,5 @@ for purchases, dusk in [(0, 0), (120, 1)]:
     stage = town.light.node_tree.nodes["Principled BSDF"]
     stage.inputs["Emission Color"].default_value = town.color("FFC28B")
     stage.inputs["Emission Strength"].default_value = 0.3 + 2.5 * dusk
-    scene.render.filepath = str(town.frames / f"evening-400-{purchases}.png")
+    scene.render.filepath = str(town.frames / f"evening-{population}-{purchases}.png")
     bpy.ops.render.render(write_still=True)
