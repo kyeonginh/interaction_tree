@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="202" viewBox="-102 -100 204 202">
+  <title>호떡 2 · 덧차양 매대</title>
+  <g id="ground">
+    <polygon points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00" fill="#DCD9D0" />
+    <polyline points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00 0.00,0.00" stroke="#B4B1A8" stroke-width="0.65" fill="none" stroke-linejoin="round" />
+  </g>
+  <g id="venue">
+    <polygon points="-78.00,47.00 6.00,89.00 6.00,66.00 -78.00,24.00" fill="#B0ADA4" />
+    <polygon points="80.00,52.00 6.00,89.00 6.00,66.00 80.00,29.00" fill="#827F78" />
+    <polygon points="-4.00,-13.00 80.00,29.00 6.00,66.00 -78.00,24.00" fill="#D7D4CA" />
+    <polygon points="-30.00,-1.00 54.00,41.00 54.00,3.00 -30.00,-39.00" fill="#B0ADA4" />
+    <polygon points="81.00,27.50 54.00,41.00 54.00,3.00 81.00,-10.50" fill="#827F78" />
+    <polygon points="-3.00,-52.50 81.00,-10.50 54.00,3.00 -30.00,-39.00" fill="#D7D4CA" />
+    <polygon points="-24.00,-6.00 49.00,30.50 49.00,5.50 -24.00,-31.00" fill="#827F78" />
+    <polygon points="-36.00,-39.00 54.00,6.00 54.00,2.00 -36.00,-43.00" fill="#B0ADA4" />
+    <polygon points="86.00,-10.00 54.00,6.00 54.00,2.00 86.00,-14.00" fill="#827F78" />
+    <polygon points="-4.00,-59.00 86.00,-14.00 54.00,2.00 -36.00,-43.00" fill="#D7D4CA" />
+    <polygon points="-16.00,-24.00 53.00,10.50 33.00,28.50 -36.00,-6.00" fill="#F4F2EB" />
+    <polygon points="-84.00,26.00 0.00,68.00 0.00,65.00 -84.00,23.00" fill="#F4F2EB" />
+    <polygon points="56.00,40.00 0.00,68.00 0.00,65.00 56.00,37.00" fill="#827F78" />
+    <polygon points="-28.00,-5.00 56.00,37.00 0.00,65.00 -84.00,23.00" fill="#D7D4CA" />
+    <ellipse cx="-14" cy="29.0" rx="39" ry="19" fill="#454540" />
+    <ellipse cx="-26" cy="21.0" rx="10" ry="5.9" fill="#F4F2EB" />
+    <ellipse cx="-26" cy="20.0" rx="4" ry="2.2" fill="#B0ADA4" />
+    <ellipse cx="-2" cy="18.0" rx="10" ry="5.9" fill="#F4F2EB" />
+    <ellipse cx="-2" cy="17.0" rx="4" ry="2.2" fill="#B0ADA4" />
+    <ellipse cx="-19" cy="38.5" rx="10" ry="5.9" fill="#F4F2EB" />
+    <ellipse cx="-19" cy="37.5" rx="4" ry="2.2" fill="#B0ADA4" />
+    <ellipse cx="9" cy="33.5" rx="9" ry="5" fill="#B0ADA4" />
+    <polyline points="9.00,33.50 9.00,24.50" stroke="#827F78" stroke-width="3" fill="none" stroke-linejoin="round" />
+  </g>
+</svg>

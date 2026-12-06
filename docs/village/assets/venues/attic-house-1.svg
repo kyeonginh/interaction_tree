@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="202" viewBox="-102 -100 204 202">
+  <title>다락집 1 · 외돌출 다락창</title>
+  <g id="ground">
+    <polygon points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00" fill="#DCD9D0" />
+    <polyline points="0.00,0.00 100.00,50.00 0.00,100.00 -100.00,50.00 0.00,0.00" stroke="#B4B1A8" stroke-width="0.65" fill="none" stroke-linejoin="round" />
+  </g>
+  <g id="venue">
+    <polygon points="-71.00,45.50 8.00,85.00 8.00,48.00 -71.00,8.50" fill="#B0ADA4" />
+    <polygon points="76.00,51.00 8.00,85.00 8.00,48.00 76.00,14.00" fill="#827F78" />
+    <polygon points="-3.00,-25.50 76.00,14.00 8.00,48.00 -71.00,8.50" fill="#D7D4CA" />
+    <polygon points="-61.52,37.24 -42.56,46.72 -42.56,32.72 -61.52,23.24" fill="#FAF8F3" />
+    <polygon points="-59.72,36.34 -44.36,44.02 -44.36,33.62 -59.72,25.94" fill="#E4E1D8" />
+    <path d="M-51.2816,41.3592L-51.2816,29.3592" fill="none" stroke="#827F78" stroke-width="1.6" stroke-linecap="round" />
+    <polygon points="-25.97,68.02 -17.68,72.16 -17.68,49.16 -25.97,45.02" fill="#F4F2EB" />
+    <polygon points="-30.97,69.52 -20.68,74.66 -20.68,72.66 -30.97,67.52" fill="#B0ADA4" />
+    <polygon points="-16.68,72.66 -20.68,74.66 -20.68,72.66 -16.68,70.66" fill="#827F78" />
+    <polygon points="-26.97,65.52 -16.68,70.66 -20.68,72.66 -30.97,67.52" fill="#FAF8F3" />
+    <polygon points="59.68,45.16 46.08,51.96 46.08,36.96 59.68,30.16" fill="#E4E1D8" />
+    <polygon points="-72.00,9.00 7.00,48.50 -32.50,-1.25" fill="#B0ADA4" />
+    <polygon points="-2.00,-28.00 39.50,-37.25 -34.50,-0.25 -76.00,9.00" fill="#F4F2EB" />
+    <polygon points="39.50,-37.25 81.00,13.50 7.00,50.50 -34.50,-0.25" fill="#D7D4CA" />
+    <polygon points="-2.00,19.00 15.00,27.50 15.00,12.50 -2.00,4.00" fill="#B0ADA4" />
+    <polygon points="32.00,19.00 15.00,27.50 15.00,12.50 32.00,4.00" fill="#827F78" />
+    <polygon points="15.00,-4.50 32.00,4.00 15.00,12.50 -2.00,4.00" fill="#F4F2EB" />
+    <polygon points="-2.00,4.00 15.00,12.50 6.50,2.25" fill="#B0ADA4" />
+    <polygon points="15.00,-6.50 25.50,-7.25 4.50,3.25 -6.00,4.00" fill="#F4F2EB" />
+    <polygon points="25.50,-7.25 36.00,4.00 15.00,14.50 4.50,3.25" fill="#D7D4CA" />
+    <polygon points="2.00,18.00 11.00,22.50 11.00,13.50 2.00,9.00" fill="#FAF8F3" />
+    <polygon points="3.80,17.10 9.20,19.80 9.20,14.40 3.80,11.70" fill="#E4E1D8" />
+    <path d="M6.859999999999999,19.430000000000007L6.859999999999999,12.430000000000007" fill="none" stroke="#827F78" stroke-width="1.6" stroke-linecap="round" />
+  </g>
+</svg>
