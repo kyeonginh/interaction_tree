@@ -56,7 +56,9 @@ for item in manifest['venues']:
     warm=key.split('-')[0] in ('bakery','hotteok','bookstore','eomuk','attic','record')
     colors=dict(ground='346758',wall='DE9982',roof=palette['red'] if warm else palette['peach'],trim='FFE2AB',glass='44594D',ink='383C34',stone='886152')
     if item['category']=='겨울 정원':
-        colors.update(wall='5E8976',glass='285C4E',stone='83927C',trim='DBBA8E')
+        colors.update(wall='5E8976',glass=palette['foliage'],stone='889486',trim='EBDFC7',roof='B9A989')
+        if key.startswith('berry-garden'):
+            colors['ink']=palette['red']
     if item['category']=='겨울 가정집':
         colors.update(glass=palette['light'],roof=palette['red'] if form==1 else palette['peach'])
     for slot in obj.material_slots:
@@ -130,18 +132,19 @@ scene.view_settings.view_transform='Standard'
 scene.render.resolution_x=2400
 scene.render.resolution_y=1350
 scene.render.resolution_percentage=100
-for scenario,sequence in plan['admissions'].items():
-    objects=[]
-    for i,s in enumerate(sequence,1):
-        obj=bpy.data.objects.new(str(i),meshes[s['venue']])
-        scene.collection.objects.link(obj)
-        obj.location=(s['col'],-s['row'],0)
-        obj.rotation_euler.z=math.pi/2*s['quarterTurn']
-        objects.append(obj)
-        if i in (300,400):
-            for purchases,depth in [(0,0),(8,.46),(40,.71),(120,1.0)]:
-                snow_amount.default_value=depth
-                suffix=f'-snow{purchases}' if purchases else ''
-                scene.render.filepath=str(frames/f'{scenario}-{i}{suffix}.png')
-                bpy.ops.render.render(write_still=True)
-    for obj in objects:bpy.data.objects.remove(obj,do_unlink=True)
+if __name__=='__main__':
+    for scenario,sequence in plan['admissions'].items():
+        objects=[]
+        for i,s in enumerate(sequence,1):
+            obj=bpy.data.objects.new(str(i),meshes[s['venue']])
+            scene.collection.objects.link(obj)
+            obj.location=(s['col'],-s['row'],0)
+            obj.rotation_euler.z=math.pi/2*s['quarterTurn']
+            objects.append(obj)
+            if i in (300,400):
+                for purchases,depth in [(0,0),(8,.46),(40,.71),(120,1.0)]:
+                    snow_amount.default_value=depth
+                    suffix=f'-snow{purchases}' if purchases else ''
+                    scene.render.filepath=str(frames/f'{scenario}-{i}{suffix}.png')
+                    bpy.ops.render.render(write_still=True)
+        for obj in objects:bpy.data.objects.remove(obj,do_unlink=True)

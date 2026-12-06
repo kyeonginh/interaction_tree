@@ -15,8 +15,8 @@ board = Image.new('RGB',(1800,1120),palette['night'])
 draw = ImageDraw.Draw(board)
 snow_board = Image.new('RGB',(1800,1200),palette['night'])
 snow_draw = ImageDraw.Draw(snow_board)
-for i,(key,label) in enumerate([('night','청록 밤'),('peach','피치'),('red','레드'),('light','불빛'),('snow','눈')]):
-    x = 32+i*350
+for i,(key,label) in enumerate([('night','버건디 밤'),('foliage','식재'),('peach','피치'),('red','레드'),('light','불빛'),('snow','눈')]):
+    x = 32+i*295
     snow_draw.rectangle((x,22,x+42,62),fill=palette[key],outline='#7AA59A')
     snow_draw.text((x+56,26),label+'   '+palette[key],font=small,fill=palette['snow'])
 for row,count in enumerate((300,400)):

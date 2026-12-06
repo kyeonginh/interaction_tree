@@ -235,44 +235,82 @@ def houses(kind,form):
         rod((16,78,43),(84,78,43),1)
 
 
+def planting(x,y,rx,ry,z,h):
+    """Low faceted foliage with a broad crown and a narrower base."""
+    ring=[(-.80,-.70),(-.30,-1),(.68,-.92),(1,-.35),(.91,.55),(.38,1),(-.55,.87),(-1,.32)]
+    foot=[(x+rx*a*.76,y+ry*b*.76,z) for a,b in ring]
+    rim=[(x+rx*a,y+ry*b,z+h*.76) for a,b in ring]
+    crown=[(x+rx*a*.64,y+ry*b*.64,z+h) for a,b in ring]
+    n=len(ring)
+    faces=[list(range(n)),list(range(2*n,3*n))]
+    for start in (0,n):
+        for i in range(n):
+            j=(i+1)%n
+            faces.append((start+i,start+j,start+n+j,start+n+i))
+    surface(foot+rim+crown,faces,'glass')
+
+
+def pine(x,y,h,r):
+    rod((x,y,1),(x+2,y-1,h*.89),3,'stone',8,1.4)
+    for dx,dy,z,width in [(-.16,.10,.33,1),(.16,-.06,.56,.78),(.04,-.10,.76,.55)]:
+        planting(x+dx*r,y+dy*r,width*r,width*r*.87,z*h,(1-z)*h*.59)
+
+
 def gardens(kind,form):
-    box(5,5,90,90,0,1,'wall')
-    for x,w in [(6,27),(67,27)]:box(x,90,w,3,1,4,'stone')
-    for i in range(3):box(42+i*2,82-i*12,15,7,1,1,'roof')
+    box(4,4,92,92,0,1,'wall')
+    for i in range(3):
+        box(40+i*2,83-i*12,19,7,1,1,'roof')
     if kind=='pine-garden':
-        trees=[(29,24,45),(65,44,35),(20,56,28)] if form==1 else [(39,31,63)]
-        for x,y,h in trees:
-            rod((x,y,1),(x+1,y,h),2.4)
-            for dx,dy,dz,r in [(-8,0,.61,.27),(6,2,.82,.26),(0,-2,1,.23)]:
-                rod((x,y,h*dz-8),(x+dx,y+dy,h*dz),1.4)
-                oval(x+dx,y+dy,h*dz,r*h,r*h,.10*h,'glass')
-        if form==2:box(11,55,30,5,1,5,'stone');box(36,55,5,29,1,5,'stone')
+        trees=([(34,29,78,27),(69,38,55,22),(23,60,45,19)] if form==1
+               else [(54,32,82,38),(22,59,37,17)])
+        for tree in trees:
+            pine(*tree)
+        if form==2:
+            box(9,58,26,5,1,5,'stone')
+            box(30,59,5,23,1,5,'stone')
     elif kind=='berry-garden':
-        if form==1:
-            for x,y in [(25,22),(49,22),(70,31),(74,55),(20,57)]:
-                for dx,h in [(-7,19),(1,28),(8,22)]:
-                    rod((x,y,1),(x+dx,y,h),1.2)
-                    oval(x+dx,y,h,3.9,3.9,4,'ink')
-        else:
-            for y,h in [(22,43),(55,36)]:
-                for x in [17,83]:rod((x,y,1),(x,y,h),1.5)
-                rod((17,y,h),(83,y,h),1.5)
-                for x in range(22,80,11):
-                    rod((x,y,h),(x+4,y,h-7),1);oval(x+4,y,h-7,3.4,3.4,3.4,'ink')
+        # Two joined planting bands leave a street-facing forecourt.
+        crowns=([(22,27,16,18,31),(48,24,20,16,35),(75,25,17,17,29),
+                 (77,48,16,19,27),(77,69,12,16,21)] if form==1
+                else [(23,24,15,15,23),(49,23,20,16,27),(76,23,17,16,24),
+                      (24,47,15,17,21),(23,68,13,15,18)])
+        for x,y,rx,ry,h in crowns:
+            planting(x,y,rx,ry,2,h)
+            for dx,dy in [(-.34,.15),(.19,.4),(.42,.05)]:
+                oval(x+dx*rx,y+dy*ry,h+1,2.7,2.7,2.8,'ink')
+        if form==2:
+            for x in (16,84):box(x,22,3,4,2,45,'stone')
+            box(14,21,75,5,44,4,'stone')
+            for x in (25,44,65,78):
+                rod((x,25,45),(x+3,28,33),1.5,'glass')
+                oval(x+3,28,34,3,3,4,'ink')
     elif kind=='birch-garden':
-        positions=[(24,19),(52,19),(76,30),(25,48),(72,57)] if form==1 else [(16,17),(27,25),(38,18),(67,18),(78,26),(86,36)]
-        for i,(x,y) in enumerate(positions):
-            h=44+7*(i%3)
-            rod((x,y,1),(x+1,y,h),2,'trim',8,1.2)
-            for sign,z in [(-1,21),(1,31)]:rod((x,y,z),(x+sign*7,y+2,z+11),1,'trim')
-            for z in (12,24):rod((x-1,y+1.6,z),(x+1,y+1.6,z+1),.7,'ink')
-        if form==2:box(62,65,26,7,1,5,'stone')
+        beds=([(33,28,28,20),(69,29,23,21),(24,50,17,18)] if form==1
+              else [(24,31,18,24),(26,56,16,20),(74,31,19,25)])
+        for x,y,rx,ry in beds:planting(x,y,rx,ry,1,19)
+        trunks=([(15,35,62),(30,46,73),(44,27,64),(58,41,75),(77,33,59)] if form==1
+                else [(16,43,60),(28,52,72),(36,33,56),(65,40,68),(79,35,74)])
+        for i,(x,y,h) in enumerate(trunks):
+            lean=(-2,2,0)[i%3]
+            rod((x,y,2),(x+lean,y,h),2.7,'trim',8,1.5)
+            for dx,z in [(-7,.53),(8,.69)]:
+                rod((x+lean*.5,y,z*h),(x+dx,y+2,z*h+12),1.4,'trim',8,.7)
+            for z in (23,33):
+                rod((x-1,y+2,z),(x+1.5,y+2,z+1.5),.8,'ink')
+        if form==2:box(61,68,25,7,1,5,'stone')
     elif form==1:
-        for x in range(8,83,13):box(x,9,12,8,1,13,'stone')
-        for y in range(9,87,13):box(85,y,8,12,1,11,'stone')
+        for x in (8,28,48,68):box(x,9,19.5,15,1,24,'stone')
+        for y in (24,43,62):box(74,y,14,18.5,1,18,'stone')
+        box(9,75,24,9,1,9,'stone')
+        planting(32,33,21,11,1,15)
+        planting(61,43,12,22,1,13)
     else:
-        box(8,9,84,33,1,16,'stone');box(37,42,55,18,1,9,'wall')
-        for i in range(3):box(11,42+i*8,23,8,1,13-i*4,'stone')
+        box(7,8,85,32,1,22,'stone')
+        box(38,40,54,22,1,13,'stone')
+        planting(35,24,23,12,23,17)
+        planting(68,25,16,11,23,13)
+        for i in range(4):box(12,40+i*8,23,8,1,18-i*4,'stone')
+        box(66,81,22,7,1,7,'stone')
 
 
 def export(venue):
