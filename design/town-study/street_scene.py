@@ -3,7 +3,7 @@ import math
 import bpy
 from mathutils import Vector
 
-def apply_street_design(p, key, colors):
+def apply_street_design(p, key, colors, *, place_lamps=True):
     night, red, wall, green, road, lot, gold, snow = colors
     scene, plan, color = (p['scene'], p['plan'], p['color'])
 
@@ -82,6 +82,8 @@ def apply_street_design(p, key, colors):
         rod((x, y, z - r * 0.7), (x, y, z + r * 0.7), r * 0.66, r, light)
 
     def lamp(x, y):
+        if not place_lamps:
+            return
         source = bpy.data.lights.new('등불', 'POINT')
         source.energy = 5
         source.shadow_soft_size = 0.15

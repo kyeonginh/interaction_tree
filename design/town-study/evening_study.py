@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render as town
 from street_scene import apply_street_design
 
+festival_preview = os.environ.get("TOWN_NIGHT_STUDY") == "festival"
 scene = town.scene
 rng = random.Random(281)
 # The poster moves from saturated red into coral and peach across large areas.
@@ -20,6 +21,7 @@ apply_street_design(
     vars(town),
     "A",
     [town.palette[k] for k in ("night", "red", "peach", "foliage", "road", "lot", "light", "snow")],
+    place_lamps=not festival_preview,
 )
 districts = [(x * 6, -y * 6) for x, y in town.plan["districts"]]
 admissions = town.plan["admissions"]["mixed"]
@@ -76,7 +78,8 @@ def blend(a, b, t):
     return tuple(v + (w - v) * t for v, w in zip(a, b))
 
 
-soil, heath, snow_soil, snow_heath = map(town.color, ("CD6157", "446653", "BA797D", "A4A89B"))
+ground_snow = ("97AAC2", "607C97") if festival_preview else ("BA797D", "A4A89B")
+soil, heath, snow_soil, snow_heath = map(town.color, ("CD6157", "446653", *ground_snow))
 points, faces, tones, winter_tones = [], [], [], []
 resolution = 249
 for row in range(resolution):
@@ -345,7 +348,7 @@ rng.setstate(saved_rng)
 forest_mats = [town.material("나무줄기", "53373E")]
 for i, col in enumerate(("105249", "246356", "15443C", "427768")):
     m = town.material("전나무 수관", col)
-    town.add_snow(m, town.control, town.color("D5CFC1"), 0.35, 0.35)
+    town.add_snow(m, town.control, town.color("849AB6" if festival_preview else "D5CFC1"), 0.35, 0.35)
     forest_mats.append(m)
 # The upper part of each crown has its own deposition response. Even the
 # steep spruce tips turn pale while sheltered lower boughs keep their green.
@@ -355,7 +358,7 @@ for foliage in forest_mats[1:]:
     cap.name = "윗가지의 눈"
     nodes = cap.node_tree.nodes
     mix_node = next(n for n in nodes if n.type == "MIX_RGB")
-    mix_node.inputs[2].default_value = town.color("E4DBD2")
+    mix_node.inputs[2].default_value = town.color("A0B3CD" if festival_preview else "E4DBD2")
     mix_node.inputs[0].links[0].from_node.inputs[1].default_value = 0.96
     z_node = next(n for n in nodes if n.type == "SEPXYZ")
     slope = z_node.outputs["Z"].links[0].to_node
@@ -551,7 +554,7 @@ existing = [o.data for o in scene.objects if o.type == "LIGHT" and o.data.type =
 # reflected light beneath the plaza canopies. Keep the stage slightly quieter.
 road_cells = set(map(tuple, town.plan["roads"]))
 focus = []
-for turn in range(4):
+for turn in range(0 if festival_preview else 4):
     angle = turn * math.pi / 2
     tx, ty = round(math.cos(angle)), round(math.sin(angle))
     for distance in (3.0, 5.15, 7.45, 9.9, 12.6):
@@ -560,7 +563,7 @@ for turn in range(4):
             focus.append(street_light(x, y, 0.82))
 marker = town.material("바깥 등불", "FFD6A1")
 glow = marker.node_tree.nodes["Principled BSDF"]
-glow.inputs["Emission Color"].default_value = town.color("FFD09A")
+glow.inputs["Emission Color"].default_value = town.color("FFE19A" if festival_preview else "FFD09A")
 for x, y in [
     (-17, -8.55),
     (-20.8, -8.16),
@@ -583,7 +586,9 @@ canopy_mats = [
     town.material("장터 소나무 차양", "356558"),
 ]
 for canopy in canopy_mats:
-    town.add_snow(canopy, town.control, town.color("FFE7CD"), 0.11, 0.59)
+    town.add_snow(
+        canopy, town.control, town.color("E0E8F0" if festival_preview else "FFE7CD"), 0.11, 0.59
+    )
 timber = town.material("장터 기둥", "713F3A")
 counter = town.material("장터 매대", "DE936F")
 for side in range(4):
@@ -593,13 +598,15 @@ for side in range(4):
         # Narrow end bays also leave a passage around each corner.
         x, y = tx * t - ty * 2.23, ty * t + tx * 2.23
 
+        # Leave the tree a clear corner within the plaza, away from the stage roof.
+        if festival_preview and ((x > 1.25 and y > 1.25) or (x > 2 and y > 0.5)):
+            continue
+
         def at(u, v, z):
             return x + u * tx - v * ty, y + u * ty + v * tx, z
 
         verts = [
-            at(u, v, z)
-            for u in (-0.419, 0.419)
-            for v, z in ((-0.34, 0.59), (0, 0.83), (0.34, 0.59))
+            at(u, v, z) for u in (-0.419, 0.419) for v, z in ((-0.34, 0.59), (0, 0.83), (0.34, 0.59))
         ]
         mesh_object(
             "시장 맞배 차양",
@@ -624,7 +631,9 @@ for key, mesh in town.meshes.items():
         role = mat.name.split(".")[0]
         shader = mat.node_tree.nodes["Principled BSDF"]
         if role == "glass" and "house" in key:
-            shader.inputs["Emission Color"].default_value = town.color("FFD299")
+            shader.inputs["Emission Color"].default_value = town.color(
+                "FFD46D" if festival_preview else "FFD299"
+            )
             windows.append(shader)
 # Keep separate value ranges for undisturbed roof snow, trodden streets and courtyards.
 for mat in bpy.data.materials:
@@ -649,6 +658,12 @@ for mat in bpy.data.materials:
     tone = (
         "FADBC1" if roof else ("E4ADAF" if role in ("광장", "주동선", "골목", "줄눈") else "E8B8B0")
     )
+    if festival_preview:
+        tone = (
+            "E9F1F5"
+            if roof
+            else ("A2B8D0" if role in ("광장", "주동선", "골목", "줄눈") else "BCC9D6")
+        )
     node.inputs[2].default_value = town.color(tone)
     for n in mat.node_tree.nodes:
         if n.type == "TEX_NOISE":
@@ -668,6 +683,16 @@ scene.render.resolution_percentage = int(os.environ.get("TOWN_STUDY_PERCENT", "1
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 
+study_view = os.environ.get("TOWN_VIEW", "overview")
+if study_view == "market-doorway":
+    # The actual bungeoppang cart and attic house share this street in layout.json.
+    center = Vector((-5.47, 3.72, 0.26))
+    # A higher view keeps the food counter visible behind the street lamps.
+    view_direction = Vector((-5.8, -8.0, 8.5)).normalized()
+    scene.camera.location = center + view_direction * 75
+    scene.camera.rotation_euler = (-view_direction).to_track_quat("-Z", "Y").to_euler()
+    scene.camera.data.ortho_scale = 4.15
+    scene.render.resolution_x, scene.render.resolution_y = 1184, 800
 bpy.context.view_layer.update()
 
 
@@ -717,7 +742,40 @@ final = comp.nodes.new("CompositorNodeComposite")
 comp.links.new(falloff.outputs[0], final.inputs[0])
 
 stages = {0: (0, 0), 8: (0.46, 0.20), 40: (0.71, 0.60), 120: (1, 1)}
-for purchases in map(int, os.environ.get("TOWN_PURCHASES", "0,8,40,120").split(",")):
+purchases_to_render = map(
+    int, os.environ.get("TOWN_PURCHASES", "120" if festival_preview else "0,8,40,120").split(",")
+)
+if festival_preview:
+    from festival_lights import decorate, shop_frontages, light_night
+
+    lane_width = float(os.environ.get("TOWN_LANE_WIDTH", "0.75"))
+    if not 0.65 <= lane_width <= 1:
+        raise ValueError("TOWN_LANE_WIDTH must be between 0.65 and 1.00")
+    shop_frontages(town, admissions, lane_width)
+    before = set(bpy.data.lights)
+    decorate(town, admissions)
+    from garden_lights import install_garden_lights
+
+    install_garden_lights(town, admissions)
+    festive_sources = [(lamp, lamp.energy) for lamp in bpy.data.lights if lamp not in before]
+    festive_bulbs = [
+        (
+            mat.node_tree.nodes["Principled BSDF"],
+            mat.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value,
+        )
+        for mat in [*bpy.data.meshes["축제 거리"].materials, bpy.data.materials["전구"]]
+        if mat.use_nodes
+    ]
+    glare = comp.nodes.new("CompositorNodeGlare")
+    glare.glare_type = "FOG_GLOW"
+    glare.quality = "HIGH"
+    glare.threshold = 1.25
+    glare.size = 7
+    glare.mix = -0.65
+    comp.links.new(falloff.outputs[0], glare.inputs[0])
+    comp.links.new(glare.outputs[0], final.inputs[0])
+
+for purchases in purchases_to_render:
     depth, dusk = stages[purchases]
     town.snow_amount.default_value = depth
     mix.inputs[0].default_value = dusk
@@ -731,7 +789,24 @@ for purchases in map(int, os.environ.get("TOWN_PURCHASES", "0,8,40,120").split("
     for shader in windows:
         shader.inputs["Emission Strength"].default_value = 0.16 + 1.30 * dusk
     stage = town.light.node_tree.nodes["Principled BSDF"]
-    stage.inputs["Emission Color"].default_value = town.color("FFC28B")
+    stage.inputs["Emission Color"].default_value = town.color(
+        "FFE19A" if festival_preview else "FFC28B"
+    )
     stage.inputs["Emission Strength"].default_value = 0.3 + 2.5 * dusk
     scene.render.filepath = str(town.frames / f"evening-{population}-{purchases}.png")
+    if festival_preview:
+        light_night(town, existing, focus, windows, glow, stage, dusk)
+        for lamp, energy in festive_sources:
+            lamp.energy = energy * dusk
+        for shader, energy in festive_bulbs:
+            shader.inputs["Emission Strength"].default_value = energy * dusk
+            if energy > 0:
+                # In the opening frame these are small pieces of tinted glass in daylight.
+                shade = town.color("997D62")
+                lit = shader.inputs["Emission Color"].default_value
+                shader.inputs["Base Color"].default_value = tuple(
+                    a + (b - a) * dusk for a, b in zip(shade, lit)
+                )
+        suffix = "" if study_view == "overview" else f"-{study_view}"
+        scene.render.filepath = str(town.frames / f"festival-{population}-{purchases}{suffix}.png")
     bpy.ops.render.render(write_still=True)
