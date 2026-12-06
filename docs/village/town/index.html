@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d514b">
+<title>겨울 마을 전경</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d514b;color:#fff3dc;font:16px system-ui,sans-serif}main{max-width:1800px;margin:auto}header{display:flex;align-items:center;gap:1rem 2rem;flex-wrap:wrap;padding:1.6rem clamp(1rem,3vw,3rem) .7rem}h1{font-size:clamp(21px,2.2vw,32px);margin:0 auto 0 0;letter-spacing:-.05em}fieldset{display:flex;gap:3px;border:0;margin:0;padding:0}legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}button{background:transparent;color:#e5eddb;border:1px solid #71968b;border-radius:3px;padding:8px 12px;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#103f39;background:#f1c2a8;border-color:#f1c2a8}button:focus-visible,a:focus-visible{outline:3px solid #ffdc15}img{width:100%;display:block}footer{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:0 clamp(1rem,3vw,3rem) 2rem;color:#d0dfcc}a{color:inherit}output{line-height:1.65}@media(max-width:640px){header{gap:.7rem}h1{width:100%}button{font-size:14px}footer{align-items:flex-start;font-size:13px}footer a{white-space:nowrap}}
+</style>
+<main><header><h1>겨울 마을 전경</h1>
+<fieldset data-key="count"><legend>입장 인원</legend><button value="300" aria-pressed="false">300명</button><button value="400" aria-pressed="true">400명</button></fieldset>
+<fieldset data-key="scenario"><legend>시설 구성</legend><button value="mixed" aria-pressed="true">혼합</button><button value="market" aria-pressed="false">노점 80%</button></fieldset>
+</header><a id="scene" href="mixed-400.webp"><img id="view" src="mixed-400.webp" width="2400" height="1350" style="height:auto" alt="400명이 만든 혼합 마을 전경"></a>
+<footer><output id="summary" aria-live="polite">노점 100 · 상점 100 · 집 100 · 정원 100</output><a id="original" href="mixed-400.webp">원본 확대 ↗</a></footer></main>
+<script>
+const options={count:'400',scenario:'mixed'};
+const groups=document.querySelectorAll('fieldset');
+function update(){
+  const n=Number(options.count), market=options.scenario==='market';
+  const counts=market?[.8,.1,.05,.05]:[.25,.25,.25,.25];
+  const file=options.scenario+'-'+n+'.webp';
+  const img=document.querySelector('#view');
+  img.src=file;img.alt=n+'명 · '+(market?'노점 집중':'혼합')+' 마을 전경';
+  document.querySelector('#summary').textContent=['노점','상점','집','정원'].map((name,i)=>name+' '+Math.round(n*counts[i])).join(' · ');
+  for(const id of ['#original','#scene']) document.querySelector(id).href=file;
+  for(const group of groups) for(const button of group.querySelectorAll('button'))
+    button.setAttribute('aria-pressed',button.value===options[group.dataset.key]);
+}
+for(const group of groups) group.addEventListener('click',e=>{
+  if(e.target.tagName!=='BUTTON') return;
+  options[group.dataset.key]=e.target.value;
+  update();
+});
+</script></html>

@@ -1,0 +1,124 @@
+"""Render the four wall views with Blender, using shared venue meshes."""
+import json
+import math
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+HERE=Path(__file__).resolve().parent
+ASSETS=HERE.parents[1]/'docs/village/assets/venues'
+OUT=HERE.parents[1]/'docs/village/town'
+plan=json.loads((HERE/'layout.json').read_text())
+manifest=json.loads((ASSETS/'manifest.json').read_text())
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene=bpy.context.scene
+
+def color(code):
+    rgb=[int(code[i:i+2],16)/255 for i in (0,2,4)]
+    return [v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]+[1]
+
+def paint(mat,tone):
+    mat.use_nodes=True
+    bsdf=mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value=color(tone)
+    bsdf.inputs['Roughness'].default_value=1
+
+def material(name,tone):
+    mat=bpy.data.materials.new(name)
+    paint(mat,tone)
+    return mat
+
+def box(name,center,dimensions,mat):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=center)
+    obj=bpy.context.object
+    obj.name=name
+    obj.dimensions=dimensions
+    obj.data.materials.append(mat)
+    return obj
+
+meshes={}
+for item in manifest['venues']:
+    key=item['id']
+    bpy.ops.import_scene.gltf(filepath=str(ASSETS/item['model']))
+    obj,=[o for o in bpy.context.selected_objects if o.type=='MESH']
+    mesh=obj.data
+    form=item['form']
+    warm=key.split('-')[0] in ('bakery','hotteok','bookstore','eomuk','attic','record')
+    colors=dict(ground='346758',wall='DE9982',roof='AD353B' if warm else 'E99C82',trim='FFE2AB',glass='44594D',ink='383C34',stone='886152')
+    if item['category']=='겨울 정원':
+        colors.update(wall='5E8976',glass='285C4E',stone='83927C',trim='DBBA8E')
+    if item['category']=='겨울 가정집':
+        colors.update(glass='EDB85E',roof='BC4C46' if form==1 else 'DCA385')
+    for slot in obj.material_slots:paint(slot.material,colors[slot.material.name.split('.')[0]])
+    mesh.use_fake_user=True
+    meshes[key]=mesh
+    bpy.data.objects.remove(obj,do_unlink=True)
+
+meadow=material('미입장 부지','366456')
+for gx,gy in plan['districts']:
+    box('부지',(6*gx,-6*gy,-.05),(6.0,6.0,.04),meadow)
+road=material('골목','4E766A')
+plaza=material('광장','94A489')
+# A unified ground mesh keeps neighboring cells level and avoids tile seams.
+verts=[];faces=[];indices=[]
+for x,y in plan['roads']:
+    n=len(verts)
+    verts.extend([(x+a,-y+b,-.012) for a,b in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]])
+    faces.append((n,n+1,n+2,n+3))
+    indices.append(int(abs(x)<=2 and abs(y)<=2))
+mesh=bpy.data.meshes.new('paths')
+mesh.from_pydata(verts,[],faces)
+mesh.materials.append(road);mesh.materials.append(plaza)
+for face,i in zip(mesh.polygons,indices):face.material_index=i
+scene.collection.objects.link(bpy.data.objects.new('연결된 길과 광장',mesh))
+stage=material('무대 단','4C4740')
+roof=material('무대 지붕','B52E38')
+light=material('무대 조명','FFDD77')
+box('무대',(-.35,.45,.12),(2.8,1.65,.24),stage)
+for x in (-1.67,.97):
+    for y in (-.30,1.18):box('기둥',(x,y,.72),(.07,.07,1.10),stage)
+box('무대 차양',(-.35,.45,1.32),(2.88,1.74,.12),roof)
+for x in (-1.36,-.85,-.34,.17,.68):box('등',(x,-.41,1.23),(.14,.08,.11),light)
+box('계단',(-.35,-.52,.05),(2.3,.30,.1),stage)
+
+scene.world=bpy.data.worlds.new('Ambient')
+scene.world.use_nodes=True
+scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.86,.93,.90,1)
+scene.world.node_tree.nodes['Background'].inputs[1].default_value=.75
+bpy.ops.object.light_add(type='SUN',location=(-5,-6,10))
+sun=bpy.context.object
+sun.rotation_euler=(-sun.location).to_track_quat('-Z','Y').to_euler()
+sun.data.energy=2.4
+sun.data.angle=.12
+direction=Vector((8,-8,6.53)).normalized()
+rot=(-direction).to_track_quat('-Z','Y')
+right=rot@Vector((1,0,0)); up=rot@Vector((0,1,0))
+corners=[Vector((x+dx,-y+dy,z)) for x,y in plan['roads'] for dx,dy in [(-.5,-.5),(.5,-.5),(-.5,.5),(.5,.5)] for z in (0,1)]
+xx=[p.dot(right) for p in corners];yy=[p.dot(up) for p in corners]
+target=right*((min(xx)+max(xx))/2)+up*((min(yy)+max(yy))/2)
+bpy.ops.object.camera_add(location=target+direction*75)
+cam=bpy.context.object
+cam.rotation_euler=rot.to_euler()
+cam.data.type='ORTHO'
+cam.data.ortho_scale=max(max(xx)-min(xx),(max(yy)-min(yy))*16/9)*1.06
+scene.camera=cam
+scene.render.engine='CYCLES'
+scene.cycles.samples=6
+scene.cycles.use_denoising=False
+scene.render.film_transparent=True
+scene.view_settings.view_transform='Standard'
+scene.render.resolution_x=2400
+scene.render.resolution_y=1350
+scene.render.resolution_percentage=100
+for scenario,sequence in plan['admissions'].items():
+    objects=[]
+    for i,s in enumerate(sequence,1):
+        obj=bpy.data.objects.new(str(i),meshes[s['venue']])
+        scene.collection.objects.link(obj)
+        obj.location=(s['col'],-s['row'],0)
+        obj.rotation_euler.z=math.pi/2*s['quarterTurn']
+        objects.append(obj)
+        if i in (300,400):
+            scene.render.filepath=str(OUT/f'{scenario}-{i}.png')
+            bpy.ops.render.render(write_still=True)
+    for obj in objects:bpy.data.objects.remove(obj,do_unlink=True)
