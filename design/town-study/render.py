@@ -133,6 +133,9 @@ scene.render.resolution_x=2400
 scene.render.resolution_y=1350
 scene.render.resolution_percentage=100
 if __name__=='__main__':
+    from street_scene import apply_street_design
+    apply_street_design(globals(), 'A', [palette[role] for role in
+                        ('night','red','peach','foliage','road','lot','light','snow')])
     for scenario,sequence in plan['admissions'].items():
         objects=[]
         for i,s in enumerate(sequence,1):

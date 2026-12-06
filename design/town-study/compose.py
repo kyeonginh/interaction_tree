@@ -10,13 +10,13 @@ FRAMES = Path(os.environ.get('TOWN_RENDER_DIR','/tmp/winter-town-snow'))
 palette = dict(re.findall(r'--(\w+): (#[A-Fa-f0-9]{6});',(OUT/'palette.css').read_text()))
 font_path = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 font = ImageFont.truetype(font_path,28,index=1)
-small = ImageFont.truetype(font_path,21,index=1)
+small = ImageFont.truetype(font_path,16,index=1)
 board = Image.new('RGB',(1800,1120),palette['night'])
 draw = ImageDraw.Draw(board)
 snow_board = Image.new('RGB',(1800,1200),palette['night'])
 snow_draw = ImageDraw.Draw(snow_board)
-for i,(key,label) in enumerate([('night','버건디 밤'),('foliage','식재'),('peach','피치'),('red','레드'),('light','불빛'),('snow','눈')]):
-    x = 32+i*295
+for i,(key,label) in enumerate([('night','석류빛 밤'),('foliage','식재'),('peach','피치'),('red','레드'),('light','불빛'),('snow','눈'),('road','큰길'),('lot','빈칸')]):
+    x = 20+i*224
     snow_draw.rectangle((x,22,x+42,62),fill=palette[key],outline='#7AA59A')
     snow_draw.text((x+56,26),label+'   '+palette[key],font=small,fill=palette['snow'])
 for row,count in enumerate((300,400)):
