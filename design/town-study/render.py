@@ -1,6 +1,9 @@
 """Render the four wall views with Blender, using shared venue meshes."""
 import json
 import math
+import os
+import re
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -8,10 +11,17 @@ from mathutils import Vector
 HERE=Path(__file__).resolve().parent
 ASSETS=HERE.parents[1]/'docs/village/assets/venues'
 OUT=HERE.parents[1]/'docs/village/town'
+sys.path.insert(0,str(HERE))
+from snow_material import add_snow, snow_control
+palette=dict(re.findall(r'--(\w+): #([A-Fa-f0-9]{6});',(OUT/'palette.css').read_text()))
+frames=Path(os.environ.get('TOWN_RENDER_DIR','/tmp/winter-town-snow'))
+frames.mkdir(parents=True,exist_ok=True)
 plan=json.loads((HERE/'layout.json').read_text())
 manifest=json.loads((ASSETS/'manifest.json').read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
+
+control, snow_amount=snow_control()
 
 def color(code):
     rgb=[int(code[i:i+2],16)/255 for i in (0,2,4)]
@@ -44,21 +54,30 @@ for item in manifest['venues']:
     mesh=obj.data
     form=item['form']
     warm=key.split('-')[0] in ('bakery','hotteok','bookstore','eomuk','attic','record')
-    colors=dict(ground='346758',wall='DE9982',roof='AD353B' if warm else 'E99C82',trim='FFE2AB',glass='44594D',ink='383C34',stone='886152')
+    colors=dict(ground='346758',wall='DE9982',roof=palette['red'] if warm else palette['peach'],trim='FFE2AB',glass='44594D',ink='383C34',stone='886152')
     if item['category']=='겨울 정원':
         colors.update(wall='5E8976',glass='285C4E',stone='83927C',trim='DBBA8E')
     if item['category']=='겨울 가정집':
-        colors.update(glass='EDB85E',roof='BC4C46' if form==1 else 'DCA385')
-    for slot in obj.material_slots:paint(slot.material,colors[slot.material.name.split('.')[0]])
+        colors.update(glass=palette['light'],roof=palette['red'] if form==1 else palette['peach'])
+    for slot in obj.material_slots:
+        mat=slot.material
+        role=mat.name.split('.')[0]
+        paint(mat,colors[role])
+        if role in ('roof','ground') or item['category']=='겨울 정원' and role in ('glass','wall','stone'):
+            start,strength=(.01,.97) if role=='roof' else (.19,.84)
+            add_snow(mat,control,color(palette['snow']),start,strength)
     mesh.use_fake_user=True
     meshes[key]=mesh
     bpy.data.objects.remove(obj,do_unlink=True)
 
 meadow=material('미입장 부지','366456')
+add_snow(meadow,control,color(palette['snow']),.21,.77)
 for gx,gy in plan['districts']:
     box('부지',(6*gx,-6*gy,-.05),(6.0,6.0,.04),meadow)
 road=material('골목','4E766A')
 plaza=material('광장','94A489')
+for mat in (road,plaza):
+    add_snow(mat,control,color(palette['snow']),.38,.36)
 # A unified ground mesh keeps neighboring cells level and avoids tile seams.
 verts=[];faces=[];indices=[]
 for x,y in plan['roads']:
@@ -72,8 +91,9 @@ mesh.materials.append(road);mesh.materials.append(plaza)
 for face,i in zip(mesh.polygons,indices):face.material_index=i
 scene.collection.objects.link(bpy.data.objects.new('연결된 길과 광장',mesh))
 stage=material('무대 단','4C4740')
-roof=material('무대 지붕','B52E38')
-light=material('무대 조명','FFDD77')
+roof=material('무대 지붕',palette['red'])
+add_snow(roof,control,color(palette['snow']),.01,.97)
+light=material('무대 조명',palette['light'])
 box('무대',(-.35,.45,.12),(2.8,1.65,.24),stage)
 for x in (-1.67,.97):
     for y in (-.30,1.18):box('기둥',(x,y,.72),(.07,.07,1.10),stage)
@@ -119,6 +139,9 @@ for scenario,sequence in plan['admissions'].items():
         obj.rotation_euler.z=math.pi/2*s['quarterTurn']
         objects.append(obj)
         if i in (300,400):
-            scene.render.filepath=str(OUT/f'{scenario}-{i}.png')
-            bpy.ops.render.render(write_still=True)
+            for purchases,depth in [(0,0),(8,.46),(40,.71),(120,1.0)]:
+                snow_amount.default_value=depth
+                suffix=f'-snow{purchases}' if purchases else ''
+                scene.render.filepath=str(frames/f'{scenario}-{i}{suffix}.png')
+                bpy.ops.render.render(write_still=True)
     for obj in objects:bpy.data.objects.remove(obj,do_unlink=True)
