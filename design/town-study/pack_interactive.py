@@ -55,6 +55,37 @@ def charcoal_night(frame, walkway=None, darkening=0):
     return result
 
 
+def walnut_paving(ground, layout, pavement):
+    """Bake staggered walnut flagstones into the dry streets before lights and snow."""
+    cells = {tuple(road['cell']): np.array(road['p']) for road in layout['roads']}
+    origin = cells[0, 0]
+    axes = np.column_stack((cells[1, 0] - origin, cells[0, 1] - origin))
+    y, x = np.indices((ground.height, ground.width))
+    u, v = (np.linalg.inv(axes) @ np.stack(((x-origin[0]).ravel(),
+                                            (y-origin[1]).ravel()))).reshape(2, *y.shape)
+    # Keep the plaza open and soften the join at the edge of each plot.
+    px, py = np.rint(u).astype(int), np.rint(v).astype(int)
+    # Pack signed grid coordinates into unique keys for vectorized membership.
+    stride = int(py.max() - py.min() + 1)
+    keys = [cx * stride + cy for cx, cy in cells if max(abs(cx), abs(cy)) > 2]
+    streets = np.isin(px * stride + py, keys)
+    mask = np.array(pavement) * streets
+    edge = np.asarray(Image.fromarray(mask).filter(ImageFilter.GaussianBlur(2.6))) / 255
+    alpha = (mask * (.28 + .72*edge)).astype('uint8')
+
+    height, width = .34*.70, .64*.70
+    across = (v + .007*np.sin(u*5 + v))/height
+    row = np.floor(across)
+    along = (u + .005*np.sin(v*8))/width + .5*(row % 2) + .12*np.sin(row*51)
+    seam = np.minimum(abs(across - np.rint(across))*height, abs(along - np.rint(along))*width)
+    shade = (np.asarray(ground.convert('RGB')).mean(axis=2) - 85)*.54
+    shade += 5*np.sin(np.floor(along)*132 + row*173) - 17*np.clip(1-seam/.025, 0, 1)
+    rgb = [86, 68, 55] + shade[:, :, None] * np.array([1, .81, .69])
+    stone = Image.fromarray(np.clip(rgb, 0, 255).astype('uint8'))
+    stone.putalpha(Image.fromarray(alpha))
+    return Image.alpha_composite(ground.convert('RGBA'), stone)
+
+
 def pack(source, destination):
     layout = json.loads((source / 'scene.json').read_text())
     destination.mkdir(parents=True, exist_ok=True)
@@ -79,7 +110,8 @@ def pack(source, destination):
             base = name.removesuffix('-snow')
             if name == base:
                 dry_frames[base] = graded
-                graded.save(destination / (name + '.webp'), quality=90, method=6)
+                surface = walnut_paving(graded, layout, alpha) if base == 'ground' else graded
+                surface.save(destination / (name + '.webp'), quality=90, method=6)
             else:
                 for depth, layer in snow_layers(dry_frames.pop(base), graded,
                                                 woodland if base == 'ground' else None, walkway):
