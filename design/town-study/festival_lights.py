@@ -13,7 +13,7 @@ import bpy
 from mathutils import Vector
 
 
-def decorate(town, admissions):
+def decorate(town, admissions, central_tree=False):
     dark = town.material("축제 등주", "263141")
     green = town.material("광장 전나무", "184B41")
     needles = town.material("광장 전나무 끝가지", "396C5E")
@@ -282,6 +282,7 @@ def decorate(town, admissions):
                 pin(joint.lerp(bend, 0.68), 0.018, 6)
 
     # A single tall, decorated spruce in the open space beside the stage.
+    tree_start = len(vertices)
     x, y = 1.85, 1.77
     rod((x, y, 0), (x, y, 2.66), 0.09, 0.01, 0)
     layers = [
@@ -331,7 +332,12 @@ def decorate(town, admissions):
                     5,
                 )
     bulb((x, y, 3.50), 0.06)
-    light(x + 0.36, y - 0.40, 1.25, 9, 0.38)
+    if central_tree:
+        from plaza import tree_point
+        vertices[tree_start:] = [tree_point(px-x, py-y, pz) for px, py, pz in vertices[tree_start:]]
+        light(*tree_point(.36, -.40, 1.25), 9, .38)
+    else:
+        light(x + 0.36, y - 0.40, 1.25, 9, 0.38)
     mesh = bpy.data.meshes.new("축제 거리")
     mesh.from_pydata(vertices, [], faces)
     for m in (dark, green, needles, berry, gold, wire_gold, amber, pearl):

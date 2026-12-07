@@ -15,6 +15,7 @@ import render as town
 from street_scene import apply_street_design
 
 festival_preview = os.environ.get("TOWN_NIGHT_STUDY") == "festival"
+preview_layers = festival_preview and os.environ.get("TOWN_INTERACTIVE_LAYERS") == "1"
 scene = town.scene
 rng = random.Random(281)
 apply_street_design(
@@ -29,7 +30,23 @@ assert len(admissions) == 400
 population = int(os.environ.get("TOWN_AUDIENCE", "400"))
 if population not in (300, 400):
     raise ValueError("Supported population snapshots: 300 and 400")
-admissions = admissions[:population]
+if preview_layers:
+    from plaza import reserve_sightline, STAGE_CENTER
+    bpy.context.view_layer.update()
+    admissions = reserve_sightline(town, admissions, population)
+    # Move all parts of the single stage as one low, modest canopy.
+    for obj in scene.objects:
+        if obj.name.split(".")[0] in {"무대", "기둥", "무대 차양", "등", "계단"}:
+            x, y, z = obj.location
+            obj.location = (STAGE_CENTER[0] + .56*(x+.35), STAGE_CENTER[1] + .56*(y-.45), .5*z)
+            obj.scale.x *= .56
+            obj.scale.y *= .56
+            obj.scale.z *= .50
+    roof_shader = town.roof.node_tree.nodes["Principled BSDF"]
+    roof_mix = roof_shader.inputs["Base Color"].links[0].from_node
+    roof_mix.inputs[1].default_value = town.color("566164")
+else:
+    admissions = admissions[:population]
 for index, guest in enumerate(admissions, 1):
     town.guest_building(index, guest)
 
@@ -605,6 +622,9 @@ for side in range(4):
         if festival_preview and ((x > 1.25 and y > 1.25) or (x > 2 and y > 0.5)):
             continue
 
+        if preview_layers and (side != 1 or slot not in (0, 3)):
+            continue
+
         def at(u, v, z):
             return x + u * tx - v * ty, y + u * ty + v * tx, z
 
@@ -777,8 +797,7 @@ if festival_preview:
                 anchors[key] = [round(uv.x, 5), round(1 - uv.y, 5)]
         (town.frames / f"anchors-{population}.json").write_text(json.dumps(anchors))
     before = set(bpy.data.lights)
-    preview_layers = os.environ.get("TOWN_INTERACTIVE_LAYERS") == "1"
-    decorate(town, [] if preview_layers else admissions)
+    decorate(town, [] if preview_layers else admissions, central_tree=preview_layers)
     festive_sources = [(lamp, lamp.energy) for lamp in bpy.data.lights if lamp not in before]
     festive_bulbs = [
         (

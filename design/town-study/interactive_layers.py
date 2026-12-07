@@ -6,6 +6,8 @@ TOWN_RENDER_DIR=<output> blender -b -P design/town-study/evening_study.py
 import json
 import math
 
+from plaza import tree_point, DROP_PIXELS
+
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
@@ -33,7 +35,9 @@ def bake(town, admissions, windows, festive_bulbs, glow):
     town.sun.data.color = (.36, .48, .78)
     town.sun.data.energy = .82
     dark_glass = town.color('424955')
-    for shader, _ in festive_bulbs:
+    for shader, energy in festive_bulbs:
+        if not energy:
+            continue
         shader.inputs['Emission Strength'].default_value = 0
         shader.inputs['Base Color'].default_value = dark_glass
     for shader in [*windows, glow, town.light.node_tree.nodes['Principled BSDF']]:
@@ -66,10 +70,11 @@ def bake(town, admissions, windows, festive_bulbs, glow):
         for i in range(count):
             angle = i * math.tau / count + z
             if math.cos(angle)-math.sin(angle) > -.08:
-                ornaments.append(project(1.85+radius*math.cos(angle), 1.77+radius*math.sin(angle),
-                                          z + .06*math.sin(angle*2)))
+                ornaments.append(project(*tree_point(radius*math.cos(angle), radius*math.sin(angle),
+                                                      z + .06*math.sin(angle*2))))
     data = dict(width=width, height=height, tile=tile, columns=columns, lamps=posts, roads=road,
-                tree=project(1.85, 1.77), star=project(1.85, 1.77, 3.51), ornaments=ornaments)
+                tree=project(*tree_point(0, 0, 0)), star=project(*tree_point(0, 0, 3.51)),
+                drop=DROP_PIXELS, ornaments=ornaments)
     rotation = camera.matrix_world.to_quaternion()
     right, up = rotation @ Vector((1, 0, 0)), rotation @ Vector((0, 1, 0))
     forward = rotation @ Vector((0, 0, -1))

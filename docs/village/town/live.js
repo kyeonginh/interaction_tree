@@ -9,14 +9,32 @@ const state = {guests: 0, sales: 0, gifts: 0, ending: 0};
 const units = {guests: '명', sales: '건', gifts: '회', ending: '%'};
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
+const version = new URL(import.meta.url).search;
 let town, images, sorted, selected = -1, arrivals = [], routes = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let lastWeather = false, dirty = true;
+let visibleStreet;
 let endingFrom = 0, endingStart = -Infinity, endingDuration = 1;
 
+function streetMask() {
+  // The tree is baked into the backdrop. Keep street lighting behind its canopy.
+  const path = new Path2D();
+  path.rect(0, 0, W, H);
+  const [x, base] = town.tree;
+  const top = town.star[1], height = base-top;
+  const radius = Math.max(...town.ornaments.map(p => Math.abs(p[0]-x))) * 1.16;
+  const profile = [[0,0],[.11,.20],[.105,.28],[.26,.39],[.23,.42],
+                   [.44,.56],[.39,.57],[.65,.72],[.58,.74],[.85,.88],
+                   [.76,.89],[1,.97],[.69,1.025],[0,1.04]];
+  path.moveTo(x,top);
+  for(const [w,h] of profile) path.lineTo(x+w*radius,top+h*height);
+  for(const [w,h] of [...profile].reverse()) path.lineTo(x-w*radius,top+h*height);
+  path.closePath();
+  return path;
+}
 function roadNetwork() {
   // The paved plaza includes the stage footprint. Route light around its canopy.
-  const walkable = town.roads.filter(({cell:[x,y]}) => !(x >= -2 && x <= 1 && y >= -1 && y <= 2));
+  const walkable = town.roads.filter(({cell:[x,y]}) => !(x >= -3 && x <= -1 && y >= -1 && y <= 0));
   const nodes = new Map(walkable.map(r => [String(r.cell), r]));
   const root = walkable.reduce((best, r) => distance(r.p, town.tree) < distance(best.p, town.tree) ? r : best);
   const queue = [root];
@@ -76,6 +94,9 @@ function change(key, value) {
 }
 function refreshControls() {
   for (const input of controls) {
+    if (input.id === "sales" || input.id === "gifts") {
+      input.max = Math.max(Number(input.max), state[input.id]);
+    }
     input.value = state[input.id];
     const label = state[input.id] + units[input.id];
     byId(input.id+'-value').textContent = label;
@@ -124,14 +145,12 @@ function drawLanes(sales, finale) {
     if(t<1) dot(ex,ey,2.2,'#fff0b0');
   }
 }
-function drawTree(t,finale) {
-  const time=(t-burstStart)/1000;
-  const pulse=state.gifts && time<4 && !motion.matches ? (1-clamp(time/4))*.45 : 0;
-  const power=Math.max(state.gifts ? .50+pulse : 0, ease((finale-.65)/.17));
+function drawTree(finale) {
+  const power=ease((finale-.77)/.12);
   if (!power) return;
   const [x,y]=town.tree, [sx,sy]=town.star;
   ctx.globalAlpha=power;
-  radial(x,y-32,33,59,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
+  radial(x,y-(y-sy)*.45,(y-sy)*.33,(y-sy)*.58,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
   for(const [px,py] of town.ornaments) {
     radial(px,py,4.9,4.9,[[0,'#fff2c9'],[.28,'#ffd674c9'],[1,'#ffbd4900']]);
     dot(px,py,1.35,'#fff4c5');
@@ -152,19 +171,22 @@ function drawTree(t,finale) {
   ctx.globalAlpha=1;
 }
 function paint(t) {
-  const snow = state.gifts ? .14+.78*Math.sqrt(state.gifts/30) : 0;
+  const snow = state.gifts ? .14+.78*Math.sqrt(clamp(state.gifts/30)) : 0;
   ctx.drawImage(images.ground,0,0);
   if(snow){ctx.globalAlpha=snow;ctx.drawImage(images['ground-snow'],0,0);ctx.globalAlpha=1;}
   const finale=endingAt(t)/100;
   showCredits(100*finale);
+  ctx.save();
+  ctx.clip(visibleStreet, "evenodd");
   drawLanes(salesAt(t),finale);
+  ctx.restore();
   const tile=town.tile;
   for(const b of sorted) {
     if(b.index>=state.guests) continue;
     const progress = motion.matches || arrivals[b.index]===undefined ? 1 : clamp((t-arrivals[b.index])/500);
     if(!progress)continue;
     const [x,y]=b.p;
-    const drop=38*(1-ease(progress));
+    const drop=town.drop*(1-ease(progress));
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15,6,0,0,Math.PI*2);ctx.fill();
     const params=[(b.index%town.columns)*tile,Math.floor(b.index/town.columns)*tile,tile,tile,x-tile/2,y-67-drop,tile,tile];
@@ -174,7 +196,7 @@ function paint(t) {
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
   }
-  drawTree(t,finale);
+  drawTree(finale);
 }
 // All flakes follow deterministic paths, so scrubbing has no emitter backlog.
 function snowfall(t) {
@@ -199,10 +221,9 @@ function schedule(){if(town && !frame)frame=requestAnimationFrame(tick);}
 function tick(t){
   frame=0;
   const moving=!motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880 || t<endingStart+endingDuration+30);
-  const pulse=!motion.matches && t<burstStart+4050;
-  if(dirty || moving || pulse){paint(t);dirty=false;}
+  if(dirty || moving){paint(t);dirty=false;}
   const snowing=snowfall(t);
-  if(moving || pulse || snowing){dirty=moving || pulse;schedule();}
+  if(moving || snowing){dirty=moving;schedule();}
 }
 function expanded(on){
   stage.classList.toggle('expanded',on);
@@ -214,15 +235,20 @@ byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{dirty=true;schedule();});
 byId('reset').onclick=()=>{
+  byId("sales").max = 120; byId("gifts").max = 30;
   Object.assign(state,{guests:0,sales:0,gifts:0,ending:0});
   endingFrom=lightFrom=0;endingStart=lightStart=burstStart=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
+for(const button of document.querySelectorAll('[data-increment]')) {
+  const key = button.dataset.increment;
+  button.onclick = () => change(key, state[key]+1);
+}
 async function start(){
   const [data, entries]=await Promise.all([
-    fetch('layers/scene.json').then(r=>{if(!r.ok)throw Error();return r.json();}),
+    fetch('layers/scene.json'+version).then(r=>{if(!r.ok)throw Error();return r.json();}),
     Promise.all(['ground','ground-snow','buildings','buildings-snow'].map(async name=>{
-      const img=new Image();img.src='layers/'+name+'.webp';await img.decode();return [name,img];
+      const img=new Image();img.src='layers/'+name+'.webp'+version;await img.decode();return [name,img];
     }))
   ]);
   images=Object.fromEntries(entries);town=data;
@@ -230,6 +256,6 @@ async function start(){
   const params=new URLSearchParams(location.search);
   selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
   if(selected>=0)state.guests=Math.max(state.guests,selected+1);
-  roadNetwork(); refreshControls(); byId('loading').hidden=true; schedule();
+  visibleStreet=streetMask(); roadNetwork(); refreshControls(); byId('loading').hidden=true; schedule();
 }
 start().catch(()=>{byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';});
