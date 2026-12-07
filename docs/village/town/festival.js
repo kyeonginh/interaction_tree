@@ -1,3 +1,5 @@
+import {lightLevel} from './town-plan.js?v=1';
+
 // Fixed-camera lights are attached to their original 3D fixture and eave positions.
 const stamps = ['#fff0bd', '#ffcb83', '#fff9dd', '#ffe5ab'].map(color => {
   const stamp = document.createElement('canvas');
@@ -18,10 +20,6 @@ function bulb(ctx, x, y, radius, color) {
   ctx.drawImage(stamps[color], x-radius, y-radius, radius*2, radius*2);
 }
 
-function brightness(sales, step) {
-  return Math.min(1, Math.max(0, sales-step+1));
-}
-
 export function streetLights(town, festival) {
   const layer = document.createElement('canvas');
   layer.width = town.width;
@@ -33,7 +31,7 @@ export function streetLights(town, festival) {
     if (sales !== lastLevel) {
       brush.clearRect(0, 0, layer.width, layer.height);
       for (const section of festival.decorations) {
-        const amount = brightness(sales, section.step);
+        const amount = lightLevel(sales, section.step);
         if (!amount) continue;
         brush.globalAlpha = amount;
         if (section.wire) {
@@ -51,7 +49,7 @@ export function streetLights(town, festival) {
         }
       }
       town.lamps.forEach(({bulb: [x, y]}, i) => {
-        const amount = brightness(sales, festival.lampSteps[i]);
+        const amount = lightLevel(sales, festival.lampSteps[i]);
         if (!amount) return;
         brush.globalAlpha = amount;
         bulb(brush, x, y, 9, 0);
@@ -66,7 +64,7 @@ export function streetLights(town, festival) {
 }
 
 export function buildingLights(ctx, glow, building, params, sales, drop) {
-  const amount = brightness(sales, building.step);
+  const amount = lightLevel(sales, building.step);
   if (!amount) return;
   ctx.save();
   ctx.globalAlpha = amount;
@@ -74,7 +72,7 @@ export function buildingLights(ctx, glow, building, params, sales, drop) {
   ctx.drawImage(glow, ...params);
   ctx.restore();
   if (!building.eave) return;
-  const trim = brightness(sales, building.eave.step);
+  const trim = lightLevel(sales, building.eave.step);
   if (!trim) return;
   ctx.globalAlpha = trim;
   building.eave.pts.forEach(([x, y], i) => bulb(ctx, x, y-drop, 4, (i+building.index)%3));

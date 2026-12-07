@@ -49,10 +49,9 @@ def check(url):
         sales = page.locator('#sales')
         add = page.get_by_role('button', name='구매 +1건')
         expect(sales).to_have_attribute('max', '400')
-        block = [640, 470, 340, 200]
-        crown = [795, 260, 36, 40]
+        block = [740, 335, 340, 200]
         # This walking patch faces a first-purchase storefront in the fixed camera.
-        paving = [702, 584, 5, 5]
+        paving = [894, 508, 5, 5]
         page.wait_for_function("document.querySelector('#guests-value').textContent === '400명'")
         page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         unlit_paving = snapshot(canvas, paving)
@@ -74,38 +73,36 @@ def check(url):
         page.touchscreen.tap(bounds['x'] + bounds['width'] - 1, bounds['y'] + bounds['height']/2)
         expect(sales).to_have_value('400')
         page.wait_for_timeout(100)
-        # The first recorded change was the guest slider. Early replay should
-        # show the unlit village, then restore the exact live view on exit.
         settled = snapshot(canvas, block)
         page.reload()
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
         expect(sales).to_have_value('400')
-        ending = page.locator('#ending')
-        ending.fill('3')
-        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        assert snapshot(canvas, block) != settled
-        expect(sales).to_have_value('400')
-        ending.fill('0')
-        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        assert snapshot(canvas, block) == settled
-        before_ending = snapshot(canvas, crown)
-        ending.fill('54')
-        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        lit_crown = snapshot(canvas, crown)
-        assert lit_crown != before_ending, 'The star should light up at the treetop'
-        overhead = [810, 134, 26, 26]
-        before_lift = snapshot(canvas, overhead)
-        ending.fill('59')
-        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        assert snapshot(canvas, overhead) != before_lift, 'The star should travel above the tree'
-        expect(page.locator('#credits')).to_be_hidden()
-        page.get_by_role('button', name='트리 엔딩 보기').tap()
+        page.clock.install()
+        play = page.get_by_role('button', name='엔딩 재생')
+        pause = page.get_by_role('button', name='엔딩 일시정지')
+        stop = page.get_by_role('button', name='엔딩 정지 및 처음으로')
+        play.tap()
+        expect(pause).to_be_enabled()
+        assert snapshot(canvas, block) == settled, 'Start on the current village'
+        page.clock.fast_forward(5000)
+        pause.tap()
+        timer = page.locator('#ending-time')
+        paused_time = timer.text_content()
+        frozen = snapshot(canvas, block)
+        page.clock.fast_forward(2200)
+        assert timer.text_content() == paused_time and snapshot(canvas, block) == frozen
+        play.tap()
+        page.clock.fast_forward(15000)
         expect(page.locator('#credits')).to_be_visible()
         expect(page.locator('#totals')).to_contain_text('구매 400건')
-        assert snapshot(canvas, crown) != lit_crown, 'The star should have left the treetop'
-        page.get_by_role('button', name='구매 장면으로').tap()
+        stop.tap()
+        expect(timer).to_have_text('0:00')
         expect(page.locator('#credits')).to_be_hidden()
         expect(sales).to_have_value('400')
+        assert snapshot(canvas, block) == settled
+        play.tap()
+        expect(timer).to_have_text('0:00')
+        stop.tap()
         # This crop contains only the northwest woodland. A flash on the
         # central tree must not be enough to pass the settled snow check.
         woods = [0, 30, 420, 168]
@@ -135,7 +132,7 @@ def check(url):
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
         expect(sales).to_have_value('0')
         expect(gifts).to_have_value('0')
-        print(f'Passed mobile controls, timeline restore, replay, credits and reset at {page.url}')
+        print(f'Passed mobile controls, saved totals, play/pause/stop, credits and reset at {page.url}')
         browser.close()
 
 

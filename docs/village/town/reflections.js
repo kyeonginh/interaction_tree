@@ -1,3 +1,5 @@
+import {lightLevel} from './town-plan.js?v=1';
+
 // A shop window throws a widening patch from the threshold onto the walking line.
 // Stamp coordinates measure grid cells across the frontage and out into the lane.
 function windowSpill() {
@@ -31,11 +33,13 @@ export function frontageReflections(town, festival, pavement) {
   town.buildings.forEach(({frontage, venue}, index) => {
     if (!frontage) return;
     const [x, y, dx, dy] = frontage;
-    const [cx, cy] = cells.get([x+dx, y+dy].toString());
+    const scale=town.buildings[index].scale??1;
+    const xx0=x+dx*.475*scale, yy0=y+dy*.475*scale;
+    const cx=ox+(xx-ox)*xx0+(yx-ox)*yy0, cy=oy+(xy-oy)*xx0+(yy-oy)*yy0;
     const nx = dx*(xx-ox) + dy*(yx-ox), ny = dx*(xy-oy) + dy*(yy-oy);
     const tx = -dy*(xx-ox) + dx*(yx-ox), ty = -dy*(xy-oy) + dx*(yy-oy);
     // The fitted front edge is .475 cells from the plot center.
-    const matrix = [tx, ty, nx, ny, cx-.525*nx, cy-.525*ny];
+    const matrix = [tx*scale, ty*scale, nx, ny, cx, cy];
     sources.push({index, matrix, step: festival.buildings[index].step,
                   intensity: venue.includes('house') ? .68 : .96});
   });
@@ -52,7 +56,7 @@ export function frontageReflections(town, festival, pavement) {
       for (const source of sources) {
         if (source.index >= settled || source.step >= sales+1) continue;
         brush.setTransform(...source.matrix);
-        brush.globalAlpha = source.intensity * Math.min(1, sales-source.step+1);
+        brush.globalAlpha = source.intensity * lightLevel(sales,source.step);
         brush.drawImage(stamp, -1.3, -.15, 2.6, 1.8);
       }
       brush.resetTransform();
