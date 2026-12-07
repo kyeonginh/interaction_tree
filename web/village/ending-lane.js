@@ -238,6 +238,8 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
     return loadingFigures;
   }
   const walkers=[];
+  const walkFrustum=new T.Frustum(), viewProjection=new T.Matrix4();
+  const walkBounds=new T.Sphere(new T.Vector3(),.29);
   const buildings=[];
   const jobs=[];
   for(const [index,b] of town.buildings.entries()){
@@ -346,8 +348,16 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
     const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
     const [eyeX,eyeZ]=route.at(eyeDistance);
     camera.position.set(eyeX,.52,eyeZ);
+    const target=route.at(Math.max(0,eyeDistance)+1.65);
+    // Keep the ground-level light in the lower third through the final approach.
+    camera.lookAt(target[0],.27+.40*approach,target[1]);
+    const fov=51+10*approach;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    camera.updateMatrixWorld();
+    walkFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const r of residents){
-      const nearby=Math.hypot(r.x-eyeX,r.z-eyeZ)<16;
+      walkBounds.center.set(r.x,.2,r.z);
+      const nearby=Math.hypot(r.x-eyeX,r.z-eyeZ)<16 && walkFrustum.intersectsSphere(walkBounds);
       if(!figures || (!nearby && !walkers[r.id]))continue;
       if(!walkers[r.id]){
         const walker=residentModel(figures[r.id%2],r.id);
@@ -364,11 +374,6 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
       }
     }
     for(const w of walkers.slice(residents.length))if(w)w.group.visible=false;
-    const target=route.at(Math.max(0,eyeDistance)+1.65);
-    // Keep the ground-level light in the lower third through the final approach.
-    camera.lookAt(target[0],.27+.40*approach,target[1]);
-    const fov=51+10*approach;
-    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
     snowGeo.setDrawRange(0,flakes);
     for(let i=0;i<flakes;i++){

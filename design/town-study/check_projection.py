@@ -83,7 +83,7 @@ def check(url):
           const {streetPlan}=await import('./town-plan.js');
           const {residentWalks}=await import('./residents.js');
           const plan=streetPlan(town), walkers=residentWalks(town,route,plan);
-          for(const [sales,n] of [[49,0],[50,2],[59,2],[60,3],[100,7],[300,27]]){
+          for(const [sales,n] of [[49,0],[50,10],[51,10],[52,11],[100,35],[299,134],[300,135],[50,10],[0,0],[52,11]]){
             walkers.setSales(sales,0);
             for(let time=0;time<180000;time+=1250){
               const crowd=walkers.poses(sales,time,false);

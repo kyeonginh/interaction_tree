@@ -1,4 +1,4 @@
-import {residentWalks,drawResident} from './residents.js';
+import {residentWalks,drawResident} from './residents.js?v=2';
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js';
 import {ornaments} from './tree-trimmings.js?v=2';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
@@ -48,7 +48,7 @@ function prepareResidents(){
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=11').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments)).then(view=>{
+  import('./lane/street.js?v=12').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments)).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -97,10 +97,6 @@ function salesAt(t) {
 }
 function change(key, value, play = false) {
   const now = performance.now(), old = state[key];
-  if(key==='sales' && value<=old){
-    byId('sales').value=old;
-    return;
-  }
   if(film) stopEnding();
   history.record(key,value);
   if (key === 'sales') {
