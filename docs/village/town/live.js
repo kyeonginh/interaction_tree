@@ -2,7 +2,7 @@ import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
 import {villageHistory} from './history.js?v=1';
-import {endingShot, frameCamera, drawSky, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=5';
+import {endingShot, frameCamera, drawSky, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=6';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');

@@ -15,7 +15,8 @@ export function endingShot(progress, town, reduced) {
   const starX = sx+9*Math.sin(flight*Math.PI)**2;
   const starY = top-(top+740)*rise;
   const gather = smooth(part(ms,15000,19200));
-  const zoom = reduced ? 1 : 1+1.25*gather+.48*smooth(climb);
+  const pullback = .62*smooth(part(flight,0,.82));
+  const zoom = reduced ? 1 : 1+1.25*gather+.48*smooth(climb)-pullback;
   // Track the star through the treeline. Ease the camera to rest in the sky
   // as the star continues beyond the top of the projection.
   const follow = 1-(1-rise)**1.35;
@@ -63,6 +64,10 @@ export function drawSky(ctx, shot, w, h) {
     ctx.globalAlpha=smooth(part(shot.flight,.45,1));
     ctx.drawImage(sky,0,160,w,780,0,0,w,h);
   } else {
+    // Let the roofs and lamps recede into the horizon. The rising star is
+    // drawn afterwards and retains its full contrast against the dusk.
+    ctx.globalAlpha=.78*smooth(part(shot.flight,.025,.62));
+    ctx.fillStyle='#2a2429'; ctx.fillRect(0,0,w,h);
     ctx.globalAlpha=smooth(part(shot.flight,0,.2));
     ctx.drawImage(sky,0,-1024);
   }
