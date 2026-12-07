@@ -24,21 +24,21 @@
     <polygon points="-83.00,22.50 1.00,64.50 1.00,59.50 -83.00,17.50" fill="#B0ADA4" />
     <polygon points="55.00,37.50 1.00,64.50 1.00,59.50 55.00,32.50" fill="#827F78" />
     <polygon points="-29.00,-9.50 55.00,32.50 1.00,59.50 -83.00,17.50" fill="#D7D4CA" />
-    <polygon points="-29.00,-7.50 51.00,32.50 1.00,57.50 -79.00,17.50" fill="#454540" />
+    <polygon points="-29.00,-7.50 51.00,32.50 1.00,57.50 -79.00,17.50" fill="#E43616" />
     <polyline points="-32.00,2.00 -12.00,9.00" stroke="#B0ADA4" stroke-width="6.8" fill="none" stroke-linejoin="round" />
-    <polyline points="-32.00,0.50 -12.00,7.50" stroke="#F4F2EB" stroke-width="5.7" fill="none" stroke-linejoin="round" />
+    <polyline points="-32.00,0.50 -12.00,7.50" stroke="#FFC68D" stroke-width="5.7" fill="none" stroke-linejoin="round" />
     <ellipse cx="-12" cy="7.5" rx="2.1" ry="2.8" fill="#D7D4CA" />
     <polyline points="-5.00,10.50 11.00,17.50" stroke="#B0ADA4" stroke-width="6.8" fill="none" stroke-linejoin="round" />
-    <polyline points="-5.00,9.00 11.00,16.00" stroke="#F4F2EB" stroke-width="5.7" fill="none" stroke-linejoin="round" />
+    <polyline points="-5.00,9.00 11.00,16.00" stroke="#FFC68D" stroke-width="5.7" fill="none" stroke-linejoin="round" />
     <ellipse cx="11" cy="16.0" rx="2.1" ry="2.8" fill="#D7D4CA" />
     <polyline points="8.00,23.00 22.00,31.00" stroke="#B0ADA4" stroke-width="6.8" fill="none" stroke-linejoin="round" />
-    <polyline points="8.00,21.50 22.00,29.50" stroke="#F4F2EB" stroke-width="5.7" fill="none" stroke-linejoin="round" />
+    <polyline points="8.00,21.50 22.00,29.50" stroke="#FFC68D" stroke-width="5.7" fill="none" stroke-linejoin="round" />
     <ellipse cx="22" cy="29.5" rx="2.1" ry="2.8" fill="#D7D4CA" />
     <polyline points="-50.00,17.00 -29.00,24.50" stroke="#B0ADA4" stroke-width="6.8" fill="none" stroke-linejoin="round" />
-    <polyline points="-50.00,15.50 -29.00,23.00" stroke="#F4F2EB" stroke-width="5.7" fill="none" stroke-linejoin="round" />
+    <polyline points="-50.00,15.50 -29.00,23.00" stroke="#FFC68D" stroke-width="5.7" fill="none" stroke-linejoin="round" />
     <ellipse cx="-29" cy="23.0" rx="2.1" ry="2.8" fill="#D7D4CA" />
     <polyline points="-21.00,25.50 0.00,32.00" stroke="#B0ADA4" stroke-width="6.8" fill="none" stroke-linejoin="round" />
-    <polyline points="-21.00,24.00 0.00,30.50" stroke="#F4F2EB" stroke-width="5.7" fill="none" stroke-linejoin="round" />
+    <polyline points="-21.00,24.00 0.00,30.50" stroke="#FFC68D" stroke-width="5.7" fill="none" stroke-linejoin="round" />
     <ellipse cx="0" cy="30.5" rx="2.1" ry="2.8" fill="#D7D4CA" />
     <ellipse cx="0" cy="44.0" rx="6" ry="3.8" fill="#B0ADA4" />
     <polyline points="0.00,43.00 13.00,31.50" stroke="#D7D4CA" stroke-width="2.4" fill="none" stroke-linejoin="round" />

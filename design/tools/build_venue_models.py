@@ -20,7 +20,8 @@ PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C5
                stone='836256', glass='59635B', ink='3F3436', food='DB9B55',
                planter=base['planter'], ribbon=base['ribbon'], grass='507968', path='CAA990',
                brass='9C714A', leaves='33685A', berryglass='D45B58', petals='D42732',
-               goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88')
+               goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88',
+               chili_sauce='E43616', rice_cake='FFC68D')
 vertices, faces, slots = [], [], []
 materials = {}
 
@@ -137,9 +138,11 @@ def stalls(kind,form):
             rod((x,63,31),(x+2,60,54),.9,'trim')
             for j in range(3):oval(x+j%2*2,63-j,33+4*j,4,3,3,'food')
     elif kind=='tteokbokki':
-        box(14,48,70,32,26,4,'stone');box(16,50,66,28,30,1,'ink')
-        for x,y in [(24,58),(36,65),(45,54),(54,70),(65,58),(72,69)]:
-            rod((x,y,32),(x+6,y-2,33),1.9,'trim')
+        box(11,44,77,38,26,4,'stone')
+        box(13,46,73,34,30,1,'chili_sauce')
+        for x,y,dx,dy in [(20,56,12,2),(40,57,11,-6),(64,52,11,3),
+                          (40,69,11,4),(58,65,12,-2),(68,75,10,-4)]:
+            rod((x,y,32),(x+dx,y+dy,32.6),2.3,'rice_cake')
         oval(25,70,32,5,4,1.7,'stone');rod((27,68,33),(32,52,42),1)
     else:
         rod((50,61,26),(50,61,29),23,'ink',24)

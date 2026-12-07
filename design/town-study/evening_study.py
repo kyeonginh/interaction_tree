@@ -17,7 +17,6 @@ from street_scene import apply_street_design
 festival_preview = os.environ.get("TOWN_NIGHT_STUDY") == "festival"
 scene = town.scene
 rng = random.Random(281)
-# The poster moves from saturated red into coral and peach across large areas.
 apply_street_design(
     vars(town),
     "A",
@@ -68,6 +67,11 @@ def ridge_height(u, v, d):
     return shoulder * (summit + saddle)
 
 
+def soil_offset(distance):
+    # Meet the paving at grade, then ease down to the forest floor.
+    return .004 - .069 * smoothstep(max(0, min(1, distance / .95)))
+
+
 def elevation_at(x, y):
     return ridge_height((x + y) / root2, (x - y) / root2, distance_to_town(x, y))
 
@@ -77,7 +81,7 @@ def blend(a, b, t):
 
 
 ground_snow = ("97AAC2", "607C97") if festival_preview else ("BA797D", "A4A89B")
-soil, heath, snow_soil, snow_heath = map(town.color, ("CD6157", "446653", *ground_snow))
+soil, heath, snow_soil, snow_heath = map(town.color, (town.palette["lot"], "51654E", *ground_snow))
 points, faces, tones, winter_tones = [], [], [], []
 resolution = 249
 for row in range(resolution):
@@ -91,10 +95,10 @@ for row in range(resolution):
             shade = blend(inner, outer, growth)
             colors.append(tuple(c * variation for c in shade[:3]) + (1,))
         i = len(points)
-        points.append((x, y, z - 0.065))
+        points.append((x, y, z + soil_offset(d)))
         if row and col:
             faces.append((i - resolution - 1, i - resolution, i, i - 1))
-terrain = town.material("코랄빛 들판", "C35A54")
+terrain = town.material("사암빛 들판", town.palette["lot"])
 land = mesh_object("숲 비탈과 들판", points, faces, [terrain])
 land.polygons.foreach_set("use_smooth", [True] * len(faces))
 bs = terrain.node_tree.nodes["Principled BSDF"]
@@ -121,7 +125,7 @@ paths = [
         (-29, 11.25),
     ],
 ]
-lane = town.material("다져진 흙길", "BD8A6D")
+lane = town.material("다져진 흙길", "A8946F")
 town.add_snow(lane, town.control, town.color("CEB9A3"), 0.26, 0.44)
 for route in paths:
     pts, quads = [], []
@@ -135,7 +139,8 @@ for route in paths:
         dx, dy = samples[min(i + 1, len(samples) - 1)] - samples[max(i - 1, 0)]
         n = Vector((-dy, dx)).normalized() * (0.54 - 0.20 * i / (len(samples) - 1))
         for px, py in ((x + n.x, y + n.y), (x - n.x, y - n.y)):
-            pts.append((px, py, elevation_at(px, py) - 0.018))
+            height = elevation_at(px, py) + soil_offset(distance_to_town(px, py))
+            pts.append((px, py, height + 0.012))
         if i:
             quads.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
     mesh_object("이어지는 길", pts, quads, [lane])
@@ -176,9 +181,9 @@ def bank(u):
 
 water = town.material("겨울 바다", "316D91")
 shoal = town.material("얕은 물", "519CA4")
-rock = town.material("돌 둔덕", "AA8176")
+rock = town.material("돌 둔덕", "938875")
 town.add_snow(rock, town.control, town.color("F6DCC6"), 0.13, 0.82)
-ground_bank = town.material("물가 흙길", "CE7F69")
+ground_bank = town.material("물가 흙길", "B7A784")
 town.add_snow(ground_bank, town.control, town.color("F2D8C9"), 0.16, 0.65)
 pts = []
 faces = []
@@ -323,7 +328,7 @@ for index, route in enumerate(paths):
         )
 mesh_object("숲길 돌턱과 굽이 바위", pts, faces, [rubble])
 
-setts = town.material("출구 판석", "D9B39B")
+setts = town.material("출구 판석", "C8B893")
 town.add_snow(setts, town.control, town.color("E9DCC5"), 0.25, 0.44)
 pts, faces = [], []
 for route in paths:
@@ -691,6 +696,17 @@ if study_view == "market-doorway":
     scene.camera.rotation_euler = (-view_direction).to_track_quat("-Z", "Y").to_euler()
     scene.camera.data.ortho_scale = 4.15
     scene.render.resolution_x, scene.render.resolution_y = 1184, 800
+elif study_view == "resident-market":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "resident-study"))
+    from residents import market_samples
+
+    market_samples(scene)
+    center = Vector((-6.06, 3.44, .32))
+    direction = Vector((-2.0, -8.0, 6.8)).normalized()
+    scene.camera.location = center + direction * 75
+    scene.camera.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+    scene.camera.data.ortho_scale = 2.95
+    scene.render.resolution_x, scene.render.resolution_y = 1050, 690
 bpy.context.view_layer.update()
 
 

@@ -466,7 +466,7 @@ def shop_frontages(town, admissions, width_ratio):
     pixels[:, :, :3] = deposit[:, :, None]
     image.pixels.foreach_set(pixels.ravel())
     image.update()
-    ground = town.material("매대에서 골목으로 이어지는 포장", "C36659")
+    ground = town.material("매대에서 골목으로 이어지는 포장", town.palette["road"])
     tree = ground.node_tree
     shader = tree.nodes["Principled BSDF"]
     sample = tree.nodes.new("ShaderNodeTexImage")
@@ -478,10 +478,10 @@ def shop_frontages(town, admissions, width_ratio):
     coverage.operation = "MULTIPLY"
     tree.links.new(sample.outputs["Color"], coverage.inputs[0])
     tree.links.new(level.outputs[0], coverage.inputs[1])
-    # Scuffed brick is slightly darker even before the first purchase.
+    # Worn sandstone is slightly darker even before the first purchase.
     dry_paving = tree.nodes.new("ShaderNodeMixRGB")
-    dry_paving.inputs[1].default_value = town.color("B66556")
-    dry_paving.inputs[2].default_value = town.color("D47765")
+    dry_paving.inputs[1].default_value = town.color(town.palette["road"])
+    dry_paving.inputs[2].default_value = town.color("BDA981")
     tree.links.new(sample.outputs["Color"], dry_paving.inputs[0])
     paving = tree.nodes.new("ShaderNodeMixRGB")
     tree.links.new(dry_paving.outputs[0], paving.inputs[1])
