@@ -30,8 +30,10 @@ export function endingRoute(town){
     outer=west;
   }
   const tree=world(town.tree);
-  const waypoints=[outer.p,corner.p,entrance.p,[tree[0],entrance.p[1]],tree];
-  // Fillet the two right-angle junctions inside the width of the paving.
+  // Each turn is an existing intersection. The last leg runs straight to the trunk.
+  const waypoints=[outer.p,...[[-14.12,2.91],[-14.12,5.82],[-9.80,5.82],
+    [-9.80,2.91]].map(q=>nearest(q).p),corner.p,entrance.p,tree];
+  // Fillet the right-angle junctions inside the width of the paving.
   const points=[waypoints[0]];
   for(let i=1;i<waypoints.length-1;i++){
     const [a,b,c]=waypoints.slice(i-1,i+2);

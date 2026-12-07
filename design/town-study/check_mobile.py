@@ -82,21 +82,27 @@ def check(url):
         page.reload()
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
         expect(sales).to_have_value('300')
-        page.clock.install()
         play = page.get_by_role('button', name='엔딩 재생')
         pause = page.get_by_role('button', name='엔딩 일시정지')
         stop = page.get_by_role('button', name='엔딩 정지 및 처음으로')
+        seek=page.get_by_role('slider',name='엔딩 재생 위치')
+        seek.fill('0.1')
+        expect(page.locator('#ending-time')).to_have_text('0:00')
+        page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert snapshot(canvas, block) == settled, 'Start on the current village'
+        seek.fill('0.4')
+        page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert snapshot(canvas, block) != settled, 'Roads must begin drawing in the first half second'
         play.tap()
         expect(pause).to_be_enabled()
-        assert snapshot(canvas, block) == settled, 'Start on the current village'
-        page.clock.fast_forward(5000)
+        page.wait_for_function("Number(document.querySelector('#ending-seek').value)>=1")
         pause.tap()
         timer = page.locator('#ending-time')
+        page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         paused_time = timer.text_content()
         frozen = snapshot(canvas, block)
-        page.clock.fast_forward(2200)
+        page.wait_for_timeout(1150)
         assert timer.text_content() == paused_time and snapshot(canvas, block) == frozen
-        seek=page.get_by_role('slider',name='엔딩 재생 위치')
         seek.fill('29.4')
         expect(timer).to_have_text('0:29')
         seek.press('ArrowLeft')
@@ -105,7 +111,7 @@ def check(url):
         expect(timer).to_have_text('0:00')
         expect(play).to_be_enabled()
         play.tap()
-        page.clock.fast_forward(33000)
+        seek.fill('33')
         expect(page.locator('#credits')).to_be_visible()
         expect(page.locator('#totals')).to_contain_text('구매 300건')
         stop.tap()
@@ -124,18 +130,15 @@ def check(url):
         opening_light = mean_luminance(canvas)
         page.get_by_role('button', name='기부 +1회').tap()
         expect(page.locator('#gifts-value')).to_have_text('1회')
-        for count in (75, 150, 0):
+        previous = bare
+        for count in (1,25,50,65,75,85,100,125,149,150,0):
             gifts.fill(str(count))
             page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
             forest = snapshot(canvas, woods)
             assert .85 < mean_luminance(canvas)/opening_light < 1.15, "Snow exposure drifted"
-            if count == 75:
-                halfway = forest
-                assert halfway != bare
-            elif count == 150:
-                assert forest not in (bare, halfway)
-            else:
-                assert forest == bare, 'Moving back to zero should clear the forest'
+            assert forest != previous, f'Settled woodland snow stalled at {count}'
+            previous = forest
+        assert previous == bare, 'Moving back to zero should clear the forest'
         page.locator('#reset').tap()
         expect(sales).to_have_value('0')
         expect(sales).to_have_attribute('max', '300')

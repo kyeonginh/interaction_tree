@@ -17,7 +17,7 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route) {
+export async function createLane(town,route,streets,planters,maskAtDepth) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
@@ -49,7 +49,31 @@ export async function createLane(town,route) {
   const [tx,tz]=world(town.tree);
   const treeLights=fir(tx,tz,3.9,true);
   for(let i=0;i<45;i++) fir(11+(i%4)*1.5, -19+i*.89,1.4+(i*7%13)*.11);
+  const snowMap=texture(128,()=>{});
+  snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;
+  const tint=new T.Color(0xc7c0b3);
+  function snowSurface(material,amount){
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.snowMap={value:snowMap};
+      shader.uniforms.snowTint={value:tint};
+      shader.vertexShader='varying vec2 vSnowGround;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvSnowGround=(modelMatrix*vec4(transformed,1.)).xz*.72;');
+      shader.fragmentShader='varying vec2 vSnowGround; uniform sampler2D snowMap; uniform vec3 snowTint;\n'+
+        shader.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,snowTint,texture2D(snowMap,vSnowGround).a*'+amount.toFixed(2)+');');
+    };
+    material.customProgramCacheKey=()=>String(amount);
+  }
+  const plazaBulbs=[],sprig=new T.ConeGeometry(.66,1,5);
+  for(const piece of planters){
+    const material=piece.bulb?glow(piece.color):mat(piece.color);
+    if(piece.snow)snowSurface(material,.72);
+    const item=mesh(scene,piece.sprig?sprig:cube,material,piece.x,piece.y+piece.h/2,piece.z);
+    item.scale.set(piece.w,piece.h,piece.d);
+    if(piece.bulb)plazaBulbs.push(item);
+  }
   const yard=mat(0x766458);
+  snowSurface(yard,.83);
   const base=mesh(scene,new T.PlaneGeometry(85,85),yard,0,-.013,0);base.rotation.x=-Math.PI/2;
   const paving=texture(256,(c,n)=>{
     c.fillStyle='#564943';c.fillRect(0,0,n,n);
@@ -111,7 +135,8 @@ export async function createLane(town,route) {
         const m=child.material=child.material.clone();
         if(m.name==='roof')m.color.setHex(roof);
         if(m.name==='wall')m.color.setHex(wall);
-        if(['roof','ground','glass','petals','goldglass','berryglass','ivoryglass'].includes(m.name))
+        if(m.name==='ground'||m.name==='roof')snowSurface(m,m.name==='roof'?.78:.6);
+        if(['glass','petals','goldglass','berryglass','ivoryglass'].includes(m.name))
           finishes.push({m,name:m.name,base:m.color.clone()});
       });
       obj.rotation.y=Math.atan2(dx,dz);obj.scale.setScalar(b.scale??1);
@@ -145,6 +170,30 @@ export async function createLane(town,route) {
   const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.20);scene.add(tip);
   const pool=groundPatch(scene,0,0,.52,.52,poolMat);
 
+  // Cache ground coordinates; the projection and the ground camera share the network clock.
+  const local=new Map(streets.branches.map(b=>[b,[world(b.start),world(b.end)]]));
+  function luminousLines(color){
+    const geometry=new T.BufferGeometry();
+    const budget=streets.branches.reduce((n,b)=>n+2+Math.ceil((b.hi-b.lo)/120),0);
+    const positions=new T.Float32BufferAttribute(budget*6,3).setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute('position',positions);
+    const obj=new T.LineSegments(geometry,new T.LineBasicMaterial({color,transparent:true}));
+    obj.frustumCulled=false;scene.add(obj);
+    return {positions,obj,used:0};
+  }
+  const litRoads=luminousLines(0xf2bc7e),brightRoads=luminousLines(0xffedb6);
+  function updateRoads(shot){
+    litRoads.used=brightRoads.used=0;
+    streets.spans(shot,(branch,a,b,bright)=>{
+      const [[x,z],[ex,ez]]=local.get(branch), layer=bright?brightRoads:litRoads;
+      layer.positions.setXYZ(layer.used++,mix(x,ex,a),.018,mix(z,ez,a));
+      layer.positions.setXYZ(layer.used++,mix(x,ex,b),.018,mix(z,ez,b));
+    });
+    for(const l of [litRoads,brightRoads]){
+      l.obj.geometry.setDrawRange(0,l.used);l.obj.material.opacity=(l===litRoads?.58:1)*shot.lines;
+      l.positions.needsUpdate=true;
+    }
+  }
   // Each flake has a fixed world-space seed; pausing or seeking re-creates the same snowfall.
   const seeds=Array.from({length:1100},(_,i)=>{
     const frac=x=>x-Math.floor(x);
@@ -160,21 +209,23 @@ export async function createLane(town,route) {
   });
   const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.021,map:flakeMap,opacity:.86,transparent:true,depthWrite:false}));
   snow.frustumCulled=false;scene.add(snow);
-  const snowColor=new T.Color(0xc7c0b3);
+  let lastDepth=-1;
   let signature='';
   function draw(shot,state){
     const key=[state.guests,state.sales,state.gifts].join('/');
     if(signature!==key){
       signature=key;
       const snow=Math.min(1,state.gifts/150);
-      yard.color.setHex(0x766458).lerp(snowColor,snow*.83);
+      if(snow!==lastDepth){
+        const c=snowMap.image.getContext('2d');c.clearRect(0,0,128,128);
+        c.fillStyle=maskAtDepth(snow);c.fillRect(0,0,128,128);snowMap.needsUpdate=true;lastDepth=snow;
+      }
       for(const {obj,lights,index,step,finishes} of buildings){
         obj.visible=index<state.guests;
         const lit=state.sales>=step;lights.visible=lit && obj.visible;
         for(const {m,name,base} of finishes){
           m.color.copy(base);m.emissive.setHex(0);
-          if(name==='roof'||name==='ground')m.color.lerp(snowColor,snow*(name==='roof'?.78:.6));
-          else if(lit)m.emissive.setHex(name==='glass'?0xffda9c:0xc28a56);
+          if(lit)m.emissive.setHex(name==='glass'?0xffda9c:0xc28a56);
         }
       }
       for(const l of lamps){
@@ -184,6 +235,8 @@ export async function createLane(town,route) {
       treeLights.children.forEach((b,i)=>b.visible=i<95*snow);
 
     }
+    for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.lines>0;
+    updateRoads(shot);
     const d=route.total*shot.thread;
     geometry.setDrawRange(0,Math.floor(steps*shot.thread)*6);
     const [x,z]=route.at(d);

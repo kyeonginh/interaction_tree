@@ -76,7 +76,7 @@ def check(url):
         # seek bar the operator uses. A clock swap can strand an already queued RAF.
         seek_frame(21)
         page.locator('#play-ending').evaluate('button=>button.click()')
-        expect(page.locator('#ending-time')).to_have_text('0:22')
+        page.wait_for_function("Number(document.querySelector('#ending-seek').value)>=22")
         pause.evaluate('button=>button.click()')
 
         def lit_pixels():

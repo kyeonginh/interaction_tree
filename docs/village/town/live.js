@@ -1,11 +1,13 @@
-import {endingRoute} from './ending-route.js';
+import {plazaPieces,drawPlaza} from './plaza.js';
+import {snowCoverMask} from './snow-cover.js';
+import {endingRoute} from './ending-route.js?v=2';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
 import {streetLights, buildingLights} from './festival.js?v=3';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
-import {endingRoads} from './ending-roads.js?v=3';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=12';
+import {endingRoads} from './ending-roads.js?v=4';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=13';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -28,12 +30,12 @@ const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
 const seek=byId('ending-seek');
-let route;
+let route,planters;
 let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=2').then(m=>m.createLane(town,route)).then(view=>{
+  import('./lane/street.js?v=3').then(m=>m.createLane(town,route,streets,planters,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -184,54 +186,52 @@ function drawTree(t,count,power,film) {
 }
 // Composite the fixed-camera snow once per depth. Flurries, lighting and
 // falling buildings can then reuse the same backdrop and sprite atlas.
-const winterFrames = {};
-let previousDepth = -1;
-function settledFrames(depth) {
-  if (!depth) return images;
-  if (depth !== previousDepth) {
-    for (const name of ['ground','buildings','shop-light']) {
-      const base = images[name];
-      let sheet = winterFrames[name];
-      if (!sheet) {
-        sheet = document.createElement('canvas');
-        sheet.width = base.width;
-        sheet.height = base.height;
-        winterFrames[name] = sheet;
-      }
-      const brush = sheet.getContext('2d');
-      brush.clearRect(0, 0, sheet.width, sheet.height);
-      brush.drawImage(base, 0, 0);
-      if (name === 'shop-light') {
-        brush.save();
-        brush.globalCompositeOperation = 'lighter';
-        brush.globalAlpha = .82*depth;
-        brush.drawImage(images['snow-window-glow'], 0, 0);
+const winterFrames={}, fullSnow={};
+let maskAtDepth,previousDepth=-1;
+function snowCanvas(base){
+  const c=document.createElement('canvas');c.width=base.width;c.height=base.height;
+  return c;
+}
+function finalSnow(name){
+  const c=snowCanvas(images[name]),brush=c.getContext('2d');
+  brush.drawImage(images[name],0,0);
+  brush.drawImage(images[name+'-dusting'],0,0);
+  brush.drawImage(images[name+'-deep'],0,0);
+  brush.globalCompositeOperation='source-atop';
+  brush.fillStyle=name==='ground'?'rgba(4,4,3,.5823)':'rgba(4,4,3,.6551)';
+  brush.fillRect(0,0,c.width,c.height);
+  brush.globalCompositeOperation='source-over';
+  if(name==='buildings')brush.drawImage(images['shop-details'],0,0);
+  return c;
+}
+function settledFrames(depth){
+  if(!depth)return images;
+  if(depth===previousDepth)return winterFrames;
+  maskAtDepth??=snowCoverMask();
+  const mask=maskAtDepth(depth);
+  for(const name of ['ground','buildings','shop-light']){
+    const c=winterFrames[name]??=snowCanvas(images[name]),brush=c.getContext('2d');
+    brush.clearRect(0,0,c.width,c.height);
+    if(name==='shop-light'){
+      brush.drawImage(images[name],0,0);
+      brush.save();brush.globalCompositeOperation='lighter';brush.globalAlpha=.82*depth;
+      brush.drawImage(images['snow-window-glow'],0,0);brush.restore();
+    }else{
+      fullSnow[name]??=finalSnow(name);
+      brush.drawImage(fullSnow[name],0,0);
+      if(depth<1){
+        brush.save();brush.globalCompositeOperation='destination-in';brush.fillStyle=mask;
+        brush.fillRect(0,0,c.width,c.height);
+        brush.globalCompositeOperation='destination-over';brush.drawImage(images[name],0,0);
         brush.restore();
-        continue;
-      }
-      const dusting = clamp(depth/.72);
-      const deep = clamp((depth-.40)/.60);
-      brush.globalAlpha = dusting;
-      brush.drawImage(images[name+'-dusting'], 0, 0);
-      brush.globalAlpha = deep;
-      brush.drawImage(images[name+'-deep'], 0, 0);
-      // Expose the unlit scenery for the snow cover. Window glow, lamps and
-      // their reflections are drawn afterwards at their own light levels.
-      brush.globalCompositeOperation = 'source-atop';
-      const shade = name === 'ground' ? .53 : .61;
-      brush.globalAlpha = shade*dusting*(1-.09*deep) + .10*deep;
-      brush.fillStyle = '#040403';
-      brush.fillRect(0, 0, sheet.width, sheet.height);
-      brush.globalCompositeOperation = 'source-over';
-      brush.globalAlpha = 1;
-      if (name === 'buildings') {
-        brush.globalAlpha = dusting;
-        brush.drawImage(images['shop-details'], 0, 0);
-        brush.globalAlpha = 1;
       }
     }
-    previousDepth = depth;
   }
+  const tree=winterFrames['tree-occlusion']??=snowCanvas(images['tree-occlusion']);
+  const brush=tree.getContext('2d');
+  brush.clearRect(0,0,tree.width,tree.height);brush.drawImage(images['tree-occlusion'],0,0);
+  brush.save();brush.globalCompositeOperation='source-in';brush.drawImage(winterFrames.ground,0,0);brush.restore();
+  previousDepth=depth;
   return winterFrames;
 }
 let filmSnow=0;
@@ -288,6 +288,7 @@ function paint(t) {
   }
   streets.draw(ctx,shot);
   ctx.restore();
+  drawPlaza(ctx,planters,route,depth,sales>0 || shot.lines>0);
   const tile=town.tile;
   let treePlaced=false;
   for(const b of sorted) {
@@ -297,7 +298,7 @@ function paint(t) {
     if(!progress)continue;
     const [x,y]=b.p;
     if (!treePlaced && y>town.tree[1]) {
-      ctx.drawImage(images['tree-occlusion'],0,0);
+      ctx.drawImage(settledScene['tree-occlusion'],0,0);
       treePlaced=true;
     }
     const drop=town.drop*(1-ease(progress));
@@ -532,11 +533,13 @@ async function start(){
     history.record('guests',state.guests);
   }
   route=endingRoute(town);
+  planters=plazaPieces(town).sort((a,b)=>route.map([a.x,a.z])[1]-route.map([b.x,b.z])[1]);
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
   visibleStreet=streetMask(); streets=endingRoads(town);
   pathLights=pathLanterns(town,images.pavement,plan);
   refreshControls(); byId('loading').hidden=true; schedule();
+  if(window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(prepareLane);
   byId('play-ending').addEventListener('pointerenter',prepareLane,{once:true});
   byId('play-ending').addEventListener('focus',prepareLane,{once:true});
 }

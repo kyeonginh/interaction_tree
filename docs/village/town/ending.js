@@ -4,13 +4,13 @@ function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
-  const laneFade=smooth(part(ms,3000,4600))*(1-smooth(part(ms,16600,17900)));
+  const laneFade=smooth(part(ms,850,2000))*(1-smooth(part(ms,14400,15700)));
   // A short ease-in lets the light appear before it sweeps through the bends.
-  const travel=part(ms,1850,17700);
+  const travel=part(ms,160,15600);
   const thread=travel<.10?travel*travel/.19:(travel-.05)/.95;
-  const routes=smooth(part(ms,10800,18300));
-  const lines=smooth(part(ms,10700,12100));
-  const climb=part(ms,18000,20500);
+  const routes=part(ms,160,1250);
+  const lines=smooth(part(ms,155,340));
+  const climb=part(ms,15700,19400);
   const burst=part(ms,20500,21700);
   const bloom=smooth(part(ms,20500,23000));
   const flight=part(ms,23000,27300);
@@ -20,7 +20,7 @@ export function endingShot(ms, town, reduced, route) {
   const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
-  const track=smooth(part(ms,2300,8900))*(1-smooth(part(ms,16200,18400)));
+  const track=smooth(part(ms,600,3500))*(1-smooth(part(ms,14400,16300)));
   const ascent=smooth(part(ms,22400,25000));
   const follow=1-(1-rise)**1.35;
   const zoom=reduced?1.22:1.22+.52*track+.35*ascent-.15*flight;
