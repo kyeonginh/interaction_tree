@@ -1,5 +1,6 @@
 // Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
+import {tiers,ornaments,garlands,bulbs} from '../../docs/village/town/tree-trimmings.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const mat = color => new T.MeshStandardMaterial({color,roughness:1,flatShading:true});
@@ -17,7 +18,7 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route,streets,planters,maskAtDepth) {
+export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
@@ -29,25 +30,15 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
   const moon=new T.DirectionalLight(0xffdbb4,1.20);moon.position.set(-4,8,-4);scene.add(moon);
   const pine=mat(0x254238), pineTip=mat(0x395347),wood=mat(0x463630);
   const cone=new T.ConeGeometry(1,1,11),cube=new T.BoxGeometry(1,1,1);
-  function fir(x,z,h,decorated=false){
+  function fir(x,z,h){
     const trunk=mesh(scene,cube,wood,x,h*.12,z);trunk.scale.set(h*.054,h*.24,h*.054);
-    for(let i=0;i<5;i++){
-      const crown=mesh(scene,cone,i%2?pineTip:pine,x,h*(.35+.135*i),z);
-      crown.scale.set(h*(.28-.045*i),h*(.50-.039*i),h*(.28-.045*i));
-      crown.rotation.y=i*.57;
-    }
-    if(decorated) {
-      const lights=new T.Group();scene.add(lights);
-      const bulb=new T.IcosahedronGeometry(.023,1),gold=glow(0xffce80);
-      for(let i=0;i<95;i++){
-        const t=i/95,a=28*t,r=h*(.25*(1-t)+.015);
-        mesh(lights,bulb,gold,x+r*Math.cos(a),h*(.21+t*.73),z+r*Math.sin(a));
-      }
-      return lights;
-    }
+    tiers.forEach(({middle,height,radius},i)=>{
+      const crown=mesh(scene,cone,i%2?pineTip:pine,x,h*middle,z);
+      crown.scale.set(h*radius,h*height,h*radius);crown.rotation.y=i*.57;
+    });
   }
-  const [tx,tz]=world(town.tree);
-  const treeLights=fir(tx,tz,3.9,true);
+  const [tx,tz]=world(town.tree),treeHeight=3.9;
+  fir(tx,tz,treeHeight);
   for(let i=0;i<45;i++) fir(11+(i%4)*1.5, -19+i*.89,1.4+(i*7%13)*.11);
   const snowMap=texture(128,()=>{});
   snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;
@@ -72,6 +63,18 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
     item.scale.set(piece.w,piece.h,piece.d);
     if(piece.bulb)plazaBulbs.push(item);
   }
+  const stoneVertices=[],stoneColors=[];
+  for(const {points,color} of plazaStones){
+    const c=new T.Color(color);
+    for(const index of [0,2,1,0,3,2]){
+      const [x,z]=points[index];stoneVertices.push(x,.003,z);stoneColors.push(c.r,c.g,c.b);
+    }
+  }
+  const inlay=new T.BufferGeometry();
+  inlay.setAttribute('position',new T.Float32BufferAttribute(stoneVertices,3));
+  inlay.setAttribute('color',new T.Float32BufferAttribute(stoneColors,3));inlay.computeVertexNormals();
+  const stoneMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
+  snowSurface(stoneMaterial,.34);mesh(scene,inlay,stoneMaterial,0,0,0);
   const yard=mat(0x766458);
   snowSurface(yard,.83);
   const base=mesh(scene,new T.PlaneGeometry(85,85),yard,0,-.013,0);base.rotation.x=-Math.PI/2;
@@ -87,7 +90,7 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
   const paver=new T.MeshStandardMaterial({map:paving,roughness:1});
   for(const [a,b] of town.endingRoads){
     const [x,z]=world(a),[ex,ez]=world(b);
-    if(Math.min(x,ex)>12 || Math.max(x,ex)<route.at(0)[0]-2 || Math.min(Math.abs(z),Math.abs(ez))>9) continue;
+    if(Math.min(x,ex)>12 || Math.max(x,ex)<route.at(0)[0]-2 || Math.min(z,ez)>16 || Math.max(z,ez)<-9) continue;
     const length=Math.hypot(ex-x,ez-z);
     const polygon=new T.PlaneGeometry(length+.02,.76);
     const uv=polygon.attributes.uv;
@@ -95,17 +98,63 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
     const street=mesh(scene,polygon,paver,(x+ex)/2,.001,(z+ez)/2);
     street.rotation.order='YXZ';street.rotation.x=-Math.PI/2;street.rotation.y=-Math.atan2(ez-z,ex-x);
   }
-  const halo=texture(64,(c,n)=>{
-    const g=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
-    g.addColorStop(0,'#ffefc9');g.addColorStop(.12,'#ffce82ad');g.addColorStop(.45,'#ffae492b');g.addColorStop(1,'#ffad4200');
-    c.fillStyle=g;c.fillRect(0,0,n,n);
-  });
-  const glowSprite=new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  const poolMat=new T.MeshBasicMaterial({map:halo,transparent:true,opacity:.50,depthWrite:false,blending:T.AdditiveBlending});
+  // Store intensity independently from colour, including the nearly transparent rim.
+  const size=64,falloff=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const r=Math.hypot(x+.5-size/2,y+.5-size/2)/(size/2);
+    const alpha=Math.round(255*Math.max(0,1-r)**3);
+    falloff.set([255,255,255,alpha],(y*size+x)*4);
+  }
+  const halo=new T.DataTexture(falloff,size,size);
+  halo.magFilter=halo.minFilter=T.LinearFilter;halo.needsUpdate=true;
+  const glowSprite=new T.SpriteMaterial({map:halo,color:0xffdf9d,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const poolMat=new T.MeshBasicMaterial({map:halo,color:0xffcd87,transparent:true,opacity:.62,depthWrite:false});
+  const treePoint=p=>new T.Vector3(tx+p.x*treeHeight,p.y*treeHeight,tz+p.z*treeHeight);
+  const cord=new T.LineBasicMaterial({color:0xc89956});
+  for(const ring of garlands){
+    const string=new T.LineLoop(new T.BufferGeometry().setFromPoints(ring.map(treePoint)),cord);
+    scene.add(string);
+  }
+  const bauble=new T.SphereGeometry(.060,12,8);
+  const bowShape=new T.Shape();
+  bowShape.moveTo(0,0);bowShape.bezierCurveTo(-.23,.17,-.23,-.12,0,0);
+  bowShape.bezierCurveTo(.23,-.12,.23,.17,0,0);
+  bowShape.lineTo(.11,-.18);bowShape.lineTo(.05,-.16);bowShape.lineTo(.03,-.20);
+  bowShape.lineTo(0,-.03);bowShape.lineTo(-.08,-.18);bowShape.lineTo(-.10,-.14);
+  bowShape.lineTo(-.14,-.15);bowShape.closePath();
+  const bow=new T.ShapeGeometry(bowShape);
+  const decorations=[];
+  const ornamentHalo=new T.SpriteMaterial({map:halo,color:0xffcc85,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending});
+  for(const p of ornaments){
+    const color=p.bow?'#bd353c':p.color;
+    const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.12,
+      metalness:.22,roughness:.36,side:T.DoubleSide});
+
+    const obj=new T.Mesh(p.bow?bow:bauble,material);
+    obj.position.copy(treePoint(p));obj.rotation.y=Math.PI/2-p.angle;obj.rotateZ(p.tilt);obj.scale.setScalar(p.scale);
+    scene.add(obj);
+    const knot=mesh(scene,bauble,glow(0xffcc7d),obj.position.x,obj.position.y+(p.bow?0:.059),obj.position.z);
+    knot.position.x+=.016*Math.cos(p.angle);knot.position.z+=.016*Math.sin(p.angle);
+    knot.scale.setScalar((p.bow?.45:.29)*p.scale);
+    const reflection=new T.Sprite(ornamentHalo);
+    reflection.position.copy(obj.position);
+    reflection.position.x+=.045*Math.cos(p.angle);reflection.position.z+=.045*Math.sin(p.angle);
+    reflection.position.y+=.022*p.scale;reflection.scale.setScalar((p.bow?.32:.22)*p.scale);
+    scene.add(reflection);decorations.push({material,height:p.y,reflection});
+  }
+  const treeWash=new T.PointLight(0xffcd86,0,5.5,2);
+  treeWash.position.set(tx-1.2,1.3,tz+.65);scene.add(treeWash);
+  const bulbPositions=new T.BufferGeometry().setFromPoints(bulbs.map(treePoint));
+  const lampPoints=(size,color,opacity,blending)=>{
+    const light=new T.Points(bulbPositions,new T.PointsMaterial({map:halo,size,color,opacity,
+      transparent:true,depthWrite:false,blending}));scene.add(light);
+  };
+  lampPoints(.24,0xffc360,.9,T.AdditiveBlending);
+  lampPoints(.077,0xfff2cb,1,T.NormalBlending);
   const lampMetal=mat(0x3b3730), lamps=[];
   for(const l of town.lamps){
     const [x,z]=world(l.base);
-    if(x<route.at(0)[0]-2||x>9||Math.abs(z)>7)continue;
+    if(x<route.at(0)[0]-5||x>9||z< -7||z>15)continue;
     const pole=mesh(scene,cube,lampMetal,x,.29,z);pole.scale.set(.021,.58,.021);
     const glass=mesh(scene,new T.CylinderGeometry(.037,.027,.073,6),mat(0xe2b27a),x,.61,z);
     mesh(scene,new T.ConeGeometry(.058,.047,6),lampMetal,x,.667,z);
@@ -127,7 +176,7 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
   const jobs=[];
   for(const [index,b] of town.buildings.entries()){
     const [x,z,dx,dz]=b.frontage??[...world(b.p),0,1];
-    if(x<route.at(0)[0]-2 || x>7 || Math.abs(z)>9) continue;
+    if(x<route.at(0)[0]-2 || x>7 || z< -9 || z>16) continue;
     jobs.push(model('../assets/venues/models/'+b.venue+'.glb').then(original=>{
       const obj=original.clone(true), finishes=[], [roof,wall]=colorways[b.colorway]??colorways.coral;
       obj.traverse(child=>{
@@ -154,40 +203,22 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
       buildings.push({obj,lights,index,step:b.lightStep??1,finishes});
     }));
   }
-  const [startX,roadZ]=route.at(0);
-  const trail=mesh(scene,cube,glow(0xe0a86d),startX,.014,roadZ);
-  const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.20);scene.add(tip);
-  const pool=groundPatch(scene,0,0,.52,.52,poolMat);
-
-  // Cache ground coordinates; the projection and the ground camera share the network clock.
-  const local=new Map(streets.branches.map(b=>[b,[world(b.start),world(b.end)]]));
-  function luminousLines(color){
-    const geometry=new T.BufferGeometry();
-    const budget=streets.branches.length;
-    const positions=new T.Float32BufferAttribute(budget*6,3).setUsage(T.DynamicDrawUsage);
-    geometry.setAttribute('position',positions);
-    const obj=new T.LineSegments(geometry,new T.LineBasicMaterial({color,transparent:true}));
-    obj.frustumCulled=false;scene.add(obj);
-    return {positions,obj,used:0};
-  }
-  const litRoads=luminousLines(0xf2bc7e),brightRoads=luminousLines(0xffedb6);
-  function updateRoads(shot){
-    litRoads.used=brightRoads.used=0;
-    streets.spans(shot,(branch,a,b,bright)=>{
-      const [[x,z],[ex,ez]]=local.get(branch), layer=bright?brightRoads:litRoads;
-      layer.positions.setXYZ(layer.used++,mix(x,ex,a),.018,mix(z,ez,a));
-      layer.positions.setXYZ(layer.used++,mix(x,ex,b),.018,mix(z,ez,b));
+  const trailMaterial=glow(0xe0a86d);
+  const trails=route.paths.map(path=>{
+    const strips=path.legs.map(leg=>{
+      const strip=mesh(scene,cube,trailMaterial,leg.a[0],.014,leg.a[1]);
+      strip.rotation.y=-Math.atan2(leg.dz,leg.dx);
+      return strip;
     });
-    for(const l of [litRoads,brightRoads]){
-      l.obj.geometry.setDrawRange(0,l.used);l.obj.material.opacity=(l===litRoads?.58:1)*shot.lines;
-      l.positions.needsUpdate=true;
-    }
-  }
+    const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.20);scene.add(tip);
+    const pool=groundPatch(scene,0,0,.52,.52,poolMat);
+    return {path,strips,tip,pool};
+  });
   // Each flake has a fixed world-space seed; pausing or seeking re-creates the same snowfall.
   const seeds=Array.from({length:1100},(_,i)=>{
     const frac=x=>x-Math.floor(x);
     return [mix(route.at(0)[0]-2,4,frac(i*.61803399)),frac(i*.75487766)*2.7,
-            mix(-3,6,frac(i*.41421356)),.18+.21*frac(i*.32471796)];
+            mix(-3,13,frac(i*.41421356)),.18+.21*frac(i*.32471796)];
   });
   const snowGeo=new T.BufferGeometry(), positions=new T.Float32BufferAttribute(seeds.length*3,3);
   snowGeo.setAttribute('position',positions);
@@ -221,23 +252,34 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
         l.aura.visible=l.pool.visible=state.sales>=l.step;
         l.glass.material.emissive.setHex(l.aura.visible?0xffd494:0);
       }
-      treeLights.children.forEach((b,i)=>b.visible=i<95*snow);
+      for(const {material,height,reflection} of decorations){
+        const warmth=Math.min(1,Math.max(0,(snow-height+.04)/.08));
+        material.emissiveIntensity=.12+.88*warmth;reflection.visible=warmth>.45;
+      }
+      treeWash.intensity=1.4+3.8*snow;
+      bulbPositions.setDrawRange(0,Math.round(bulbs.length*snow));
 
     }
     for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.climb>0;
-    updateRoads(shot);
+    for(const {path,strips,tip,pool} of trails){
+      const distance=path.total*path.progress(shot.seconds*1000);
+      path.legs.forEach((leg,i)=>{
+        const extent=Math.max(0,Math.min(distance,leg.end)-leg.start),strip=strips[i];
+        strip.visible=extent>0;
+        strip.position.set(leg.a[0]+leg.dx*extent/2,.014,leg.a[1]+leg.dz*extent/2);
+        strip.scale.set(extent,.002,.016);
+      });
+      const [x,z]=path.at(distance);
+      tip.visible=pool.visible=distance>0;
+      tip.position.set(x,.028,z);pool.position.set(x,.012,z);
+    }
     const d=route.total*shot.thread;
-    trail.visible=d>0;
-    trail.position.x=startX+d/2;
-    trail.scale.set(d,.002,.016);
-    const [x,z]=route.at(d);
-    tip.visible=pool.visible=shot.thread>.001;
-    tip.position.set(x,.028,z);pool.position.set(x,.012,z);
-
     const eyeDistance=shot.reduced?route.total*.5:d-1.55;
     const [eyeX,eyeZ]=route.at(eyeDistance);
     camera.position.set(eyeX,.52,eyeZ);
-    camera.lookAt(eyeX+2.1,.20,eyeZ);
+    const target=route.at(Math.max(0,eyeDistance)+1.65);
+    const approach=Math.max(0,(d-route.legs.at(-1).start)/(route.total-route.legs.at(-1).start));
+    camera.lookAt(target[0],.27+1.24*approach,target[1]);
     const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
     snowGeo.setDrawRange(0,flakes);
     for(let i=0;i<flakes;i++){

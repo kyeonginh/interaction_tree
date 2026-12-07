@@ -5,7 +5,7 @@ header{padding:18px 0 15px}header>div{display:flex;align-items:baseline;gap:16px
 h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{background:transparent;border:1px solid #52606c;color:inherit;padding:8px 13px;font:inherit;border-radius:5px;cursor:pointer}button:hover{background:#263445}
 #stage{position:relative;aspect-ratio:16/9;isolation:isolate;background:#142034;overflow:hidden}#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#weather{pointer-events:none}
 #stage.expanded{position:fixed;inset:0;aspect-ratio:auto;z-index:5;background:#090e16}#collapse{display:none;position:absolute;right:14px;top:14px;background:#101924db}#stage.expanded #collapse{display:block}
-#stage.expanded.in-ending #collapse:not(:hover):not(:focus-visible){opacity:0}
+#stage.expanded.in-ending:not(.show-player) #collapse:not(:focus-visible){opacity:0}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#101924db}
 #credits{position:absolute;inset:0;overflow:hidden;pointer-events:none;text-align:center;color:#fff3de;container-type:inline-size}
 #stage.expanded #credits{width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
@@ -28,7 +28,7 @@ footer{justify-content:flex-end;padding:16px 0;font-size:.85rem}button:focus-vis
 .transport button:disabled{opacity:.35;cursor:default}
 .play-time{font-size:.88rem;color:#c6bfaf;font-variant-numeric:tabular-nums}
 
-#ending-seek{flex:1;min-width:70px;margin:0}
+#ending-seek{touch-action:none;flex:1;min-width:70px;margin:0}
 @media(max-width:650px){
 .ending-player{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px}
 #ending-seek{grid-column:1 / 3;grid-row:2}.play-time{grid-column:3;grid-row:2}
@@ -36,6 +36,3 @@ footer{justify-content:flex-end;padding:16px 0;font-size:.85rem}button:focus-vis
 
 #stage.expanded .ending-player{position:absolute;z-index:2;inset:auto 5% 16px;background:#101820f2;border:1px solid #52606c;border-radius:6px;padding:8px 14px;opacity:0;pointer-events:none}
 #stage.expanded.show-player .ending-player,#stage.expanded .ending-player:has(:focus-visible){opacity:1;pointer-events:auto}
-
-@media(hover:hover){#stage.expanded .ending-player:hover{opacity:1;pointer-events:auto}}
-#stage.expanded .ending-player:active{opacity:1;pointer-events:auto}

@@ -1,24 +1,52 @@
-// Low evergreen troughs flanking the plaza. Both views draw the same set of pieces.
+// Street furniture stays outside the four light approaches.
 export function plazaPieces(town){
   const pieces=[];
   function box(x,z,y,w,d,h,color,snow=false,bulb=false,sprig=false){
     pieces.push({x,z,y,w,d,h,color,snow,bulb,sprig});
   }
-  for(const [x,z] of town.plazaPlanters){
-    box(x,z,0,1.05,.36,.16,'#66493c');
-    box(x,z,.16,1.08,.39,.045,'#9d7f62',true);
-    for(let j=-2;j<=2;j++){
-      const height=.12+.09*(1-Math.abs(j)/2);
-      box(x+j*.173,z,.202,.22,.28,height+.065,j%2?'#43634e':'#324f41',true,false,true);
-      box(x+j*.173,z-.147,.225,.028,.028,.030,'#ffe0a2',false,true);
-      box(x+j*.173,z+.147,.225,.028,.028,.030,'#ffe0a2',false,true);
+  for(const [cx,cz] of town.plazaPlanters){
+    const side=Math.sign(cz),x=cx+1.21*side,z=cz*.89;
+    const back=z+side*.23;
+    // Open space under the seat, iron legs, and a slatted timber back.
+    for(const end of [-.56,.56]){
+      box(x+end,z,0,.09,.44,.31,'#484038');
+      box(x+end,back,.26,.07,.07,.51,'#484038');
     }
-    // Cranberry ribbon and a single parcel at each end of the approach.
-    box(x,z,.34,.075,.30,.075,'#9d3743');
-    box(x+.68,z,0,.23,.23,.20,'#98434b',true);
-    box(x+.68,z,.198,.046,.236,.012,'#cfaa74');
+    for(const off of [-.15,0,.15])box(x,z+off,.30,1.53,.125,.07,'#9b6748',true);
+    for(const y of [.49,.68])box(x,back,y,1.51,.075,.12,'#945c41',true);
+    for(const end of [-.70,.70])box(x+end,z,.47,.055,.43,.045,'#66523a');
+    const lx=x-.98*side;
+    box(lx,z,0,.34,.34,.10,'#766552',true);
+    box(lx,z,.1,.12,.12,.48,'#564737');
+    box(lx,z,.58,.30,.30,.05,'#70583f');
+    box(lx,z,.63,.225,.225,.31,'#ae8961');
+    box(lx,z,.645,.234,.234,.275,'#ffdc99',false,true);
+    for(const dx of [-.126,.126])for(const dz of [-.126,.126])
+      box(lx+dx,z+dz,.62,.025,.025,.35,'#594836');
+    box(lx,z,.96,.38,.38,.18,'#54473d',true,false,true);
+    box(lx,z,1.14,.045,.045,.055,'#c9a36c');
   }
   return pieces;
+}
+// Flush fan-shaped stones around the tree leave the plaza open on every side.
+export function plazaPaving(center){
+  const stones=[];
+  for(const [inner,outer,count] of [[1.72,1.82,32],[1.84,2.05,36]]){
+    for(let i=0;i<count;i++){
+      const a=(i+.03)*2*Math.PI/count,b=(i+.97)*2*Math.PI/count;
+      const points=[[inner,a],[outer,a],[outer,b],[inner,b]].map(([r,t])=>
+        [center[0]+r*Math.cos(t),center[1]+r*Math.sin(t)]);
+      stones.push({points,color:['#887663','#796c5e','#837260'][i%3]});
+    }
+  }
+  return stones;
+}
+export function drawPaving(ctx,stones,route){
+  for(const {points,color} of stones){
+    ctx.beginPath();ctx.moveTo(...route.map(points[0]));
+    for(let i=1;i<4;i++)ctx.lineTo(...route.map(points[i]));
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  }
 }
 export function drawPlaza(ctx,pieces,route,snow,lit){
   const up=30;

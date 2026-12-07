@@ -1,13 +1,14 @@
-import {plazaPieces,drawPlaza} from './plaza.js';
+import {ornaments} from './tree-trimmings.js?v=2';
+import {plazaPieces,drawPlaza,plazaPaving,drawPaving} from './plaza.js?v=2';
 import {snowCoverMask} from './snow-cover.js';
-import {endingRoute} from './ending-route.js?v=3';
+import {endingRoute} from './ending-route.js?v=4';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
 import {streetLights, buildingLights} from './festival.js?v=3';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
-import {endingRoads} from './ending-roads.js?v=5';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=14';
+import {drawEndingPaths} from './ending-roads.js?v=6';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=15';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -21,7 +22,7 @@ const units = {guests: '명', sales: '건', gifts: '회'};
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
 const version = new URL(import.meta.url).search;
-let town, images, sorted, selected = -1, arrivals = [], streets, frame = 0;
+let town, images, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
 let lastWeather = false, dirty = true;
@@ -30,12 +31,12 @@ const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
 const seek=byId('ending-seek');
-let route,planters;
+let route,planters,plazaStones;
 let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=4').then(m=>m.createLane(town,route,streets,planters,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=5').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -167,13 +168,35 @@ function treeUplight(count) {
   return litTreePatch;
 }
 function drawTree(t,count,power,film) {
+  const [cx,base]=town.tree, h=base-town.star[1];
+  for(const p of ornaments){
+    if(p.x<p.z)continue; // Back ornaments are hidden by the crown in this view.
+    const x=cx+(p.x+p.z)*h*.70,y=base-p.y*h+(p.x-p.z)*h*.20;
+    const on=count/town.ornaments.length>=p.y;
+    ctx.save();ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(p.scale,p.scale);
+    if(on)radial(0,0,p.bow?11:8,p.bow?7:8,[[0,'#ffe0a2be'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
+    if(p.bow){
+      const folds=ctx.createLinearGradient(-8,-3,8,3);
+      folds.addColorStop(0,on?'#ef8b68':'#b25a4b');folds.addColorStop(.35,'#9a2e39');
+      folds.addColorStop(.54,on?'#ffb47c':'#b85b4d');folds.addColorStop(1,'#9e3340');
+      ctx.fillStyle=folds;ctx.beginPath();ctx.moveTo(0,0);
+      ctx.bezierCurveTo(-12,-8,-12,5,0,0);ctx.bezierCurveTo(12,5,12,-8,0,0);
+      for(const [a,b] of [[5,8],[2,7],[1,9],[0,2],[-4,8],[-5,6],[-7,7]])ctx.lineTo(a,b);
+      ctx.closePath();ctx.fill();dot(0,0,1.6,on?'#ffe1a2':'#c29157');
+    }else{
+      const finish=ctx.createRadialGradient(-1,-1,0,0,0,3.8);
+      finish.addColorStop(0,on?'#fff3d5':'#caab89');finish.addColorStop(.24,p.color);finish.addColorStop(.65,p.color);
+      finish.addColorStop(1,'#52352f');dot(0,0,3.8,finish);dot(-1,-1,.78,on?'#fff8e2':'#e1c6a9');
+    }
+    ctx.restore();
+  }
   if (!count) return;
   ctx.globalAlpha=power;
   const shimmer = !motion.matches && !film && t-burstStart<5500;
   for(let index=0; index<count; index++) {
     const [px,py] = town.ornaments[index];
     const wave=shimmer ? Math.max(0,Math.sin((t-burstStart)*.004+index*2.4))**5 : 0;
-    const r=5.4+wave*4;
+    const r=3.3+1.65*(.5+.5*Math.sin(index*8.31))+wave*3;
     radial(px,py,r,r,[[0,'#fff9d9'],[.30,'#ffd674d9'],[1,'#ffbd4900']]);
     dot(px,py,1.5+.7*wave,'#fff7d6');
     if(wave>.65 && index%3===0){
@@ -259,6 +282,7 @@ function paint(t) {
   const guestCount = state.guests;
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
+  drawPaving(ctx,plazaStones,route);
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
   const count = Math.max(litOrnaments(state.gifts), Math.floor(shot.climb*town.ornaments.length));
@@ -279,13 +303,7 @@ function paint(t) {
   for(const lamp of town.lamps){ctx.moveTo(...lamp.base);ctx.lineTo(...lamp.bulb);}
   ctx.stroke();
   drawStreetLights(ctx, sales);
-  if(shot.thread && shot.climb<1){
-    const distance=route.total*shot.thread;
-    ctx.beginPath();ctx.moveTo(...route.map(route.at(0)));
-    ctx.lineTo(...route.map(route.at(distance)));
-    ctx.strokeStyle='#f5d194';ctx.lineWidth=1.3;ctx.stroke();
-  }
-  streets.draw(ctx,shot);
+  drawEndingPaths(ctx,route,shot);
   ctx.restore();
   drawPlaza(ctx,planters,route,depth,sales>0 || shot.climb>0);
   const tile=town.tile;
@@ -314,6 +332,11 @@ function paint(t) {
   drawTree(t,count,treePower,film);
   if (!film && state.gifts && burstStart!==-Infinity) {
     drawGiftStar(ctx,town,(t-burstStart)/1250);
+  }
+  const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
+  if(gathered && shot.climb<1){
+    const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.climb);
+    radial(x,y,r,r*.70,[[0,'#fff3cd'],[.26,'#ffd790'],[1,'#ffbd6d00']]);
   }
   drawClimb(ctx,shot,town);
   drawVillageGlow(ctx,shot,town);
@@ -417,19 +440,15 @@ function expanded(on){
   if(on) stage.append(player);
   else document.querySelector('main').insertBefore(player,document.querySelector('footer'));
   stage.classList.toggle('expanded',on);
-  stage.classList.remove('show-player');
+  stage.classList.toggle('show-player',on);
   document.body.style.overflow=on?'hidden':'';
   (on?byId('collapse'):byId('expand')).focus();
 }
-let hidePlayer;
-function showPlayer() {
-  if(!stage.classList.contains('expanded')) return;
-  stage.classList.add('show-player');clearTimeout(hidePlayer);
-  if(!scrubbing)hidePlayer=setTimeout(()=>{stage.classList.remove('show-player');},2500);
-}
-stage.addEventListener('pointermove',showPlayer);stage.addEventListener('pointerdown',showPlayer);
-stage.addEventListener('keydown',showPlayer);
-byId('expand').onclick=()=>{expanded(true);showPlayer();};
+stage.addEventListener('click',e=>{
+  if(!stage.classList.contains('expanded') || e.target.closest('button,.ending-player'))return;
+  stage.classList.toggle('show-player');
+});
+byId('expand').onclick=()=>expanded(true);
 byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{dirty=true;schedule();});
@@ -458,19 +477,31 @@ function seekTo(seconds) {
   if(elapsed>=filmDuration) playing=false;
   playerControls(elapsed);dirty=true;schedule();
 }
+let dragPointer=null;
+function seekPointer(e){
+  const box=seek.getBoundingClientRect();
+  seek.value=String(clamp((e.clientX-box.left)/box.width)*filmDuration/1000);
+  seekTo(seek.valueAsNumber);
+}
 seek.onpointerdown=e=>{
-  if(!e.isPrimary || e.button!==0) return;
-  resumeAfterScrub=playing;scrubbing=true;
-  elapsed=filmTime(performance.now());playing=false;
-  showPlayer();seek.setPointerCapture(e.pointerId);
+  if(!e.isPrimary || e.button!==0 || dragPointer!==null)return;
+  e.preventDefault();seek.focus({preventScroll:true});
+  dragPointer=e.pointerId;seek.setPointerCapture(dragPointer);
+  resumeAfterScrub=playing;scrubbing=true;playing=false;
+  seekPointer(e);
 };
-function finishScrub(){
-  if(!scrubbing) return;
-  scrubbing=false;showPlayer();
+function finishScrub(e){
+  if(e.pointerId!==dragPointer)return;
+  dragPointer=null;scrubbing=false;
   playing=resumeAfterScrub && elapsed<filmDuration;
   resumeAfterScrub=false;started=performance.now();
   playerControls(elapsed);dirty=true;schedule();
 }
+seek.onpointermove=e=>{
+  if(e.pointerId!==dragPointer)return;
+  if(!(e.buttons&1)){finishScrub(e);return;}
+  seekPointer(e);
+};
 seek.onpointerup=seek.onlostpointercapture=seek.onpointercancel=finishScrub;
 seek.oninput=()=>seekTo(seek.valueAsNumber);
 seek.onkeydown=e=>{
@@ -532,10 +563,11 @@ async function start(){
     history.record('guests',state.guests);
   }
   route=endingRoute(town);
+  plazaStones=plazaPaving(route.world(town.tree));
   planters=plazaPieces(town).sort((a,b)=>route.map([a.x,a.z])[1]-route.map([b.x,b.z])[1]);
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
-  visibleStreet=streetMask(); streets=endingRoads(town);
+  visibleStreet=streetMask();
   pathLights=pathLanterns(town,images.pavement,plan);
   refreshControls(); byId('loading').hidden=true; schedule();
   if(window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(prepareLane);

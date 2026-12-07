@@ -17,7 +17,7 @@ def check(url):
         for control, value in [('guests', 400), ('sales', 295), ('gifts', 123)]:
             page.locator('#'+control).fill(str(value))
         page.locator('#expand').click()
-        expect(page.locator('#stage')).to_have_class('expanded')
+        expect(page.locator('#stage')).to_contain_class('expanded')
 
         seek = page.get_by_role('slider', name='엔딩 재생 위치')
         play = page.get_by_role('button', name='엔딩 재생')
@@ -26,6 +26,17 @@ def check(url):
         page.mouse.move(400, 950)
         seek.hover()
         page.wait_for_timeout(2800)
+        expect(page.locator('.ending-player')).to_have_css('opacity','1')
+        box=seek.bounding_box()
+        def hover_sweep():
+            for fraction in (.85,.2,.67):
+                page.mouse.move(box['x']+box['width']*fraction,box['y']+box['height']/2,steps=5)
+        hover_sweep()
+        assert seek.input_value()=='0'
+        page.mouse.click(box['x'],150)
+        hover_sweep()
+        expect(page.locator('.ending-player')).to_have_css('opacity','0')
+        page.mouse.click(box['x'],150)
         expect(page.locator('.ending-player')).to_have_css('opacity','1')
         seek.fill('12')
         expect(play).to_be_enabled()
@@ -36,21 +47,40 @@ def check(url):
           const town = await (await fetch('layers/scene.json')).json();
           const {endingRoute} = await import('./ending-route.js');
           const route = endingRoute(town);
+          const {drawEndingPaths}=await import('./ending-roads.js');
+          const canvas=document.createElement('canvas');
+          canvas.width=town.width; canvas.height=town.height;
+          const ctx=canvas.getContext('2d');
+          drawEndingPaths(ctx,route,{seconds:.4,lines:1,climb:0,flight:0});
+          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+          const origins=route.paths.map(path=>route.map(path.at(0)));
+          const visible=origins.map(()=>0);
+          for(let i=3;i<pixels.length;i+=4){
+            if(!pixels[i])continue;
+            const pixel=(i-3)/4,x=pixel%canvas.width,y=Math.floor(pixel/canvas.width);
+            const source=origins.findIndex(p=>Math.hypot(x-p[0],y-p[1])<32);
+            if(source<0)throw Error('Early light outside the four starting points');
+            visible[source]++;
+          }
+          if(visible.length!==4 || visible.some(n=>!n))throw Error('Missing starting point');
+          const arrivals=[13500,14000,14600,15200,15600].map(ms=>
+            route.paths.filter(p=>p.progress(ms)===1).length);
+          if(String(arrivals)!=='0,1,2,3,4')throw Error('Lights should arrive separately');
           const streets = town.endingRoads.map(pair => pair.map(route.world));
           function deviation([x,z], [[a,b],[c,d]]) {
             const t = Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2)));
             return Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
           }
-          let worst = 0, lateral = 0;
+          let worst = 0;
           for (let i=0;i<=500;i++) {
             const p = route.at(route.total*i/500);
-            lateral=Math.max(lateral,Math.abs(p[1]-route.at(0)[1]));
             worst = Math.max(worst,Math.min(...streets.map(edge=>deviation(p,edge))));
           }
           const end = route.map(route.at(route.total));
-          return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1]),lateral];
+          const turns=route.legs.slice(1).filter((l,i)=>Math.abs(l.dx*route.legs[i].dx+l.dz*route.legs[i].dz)<.005);
+          return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1]),turns.length];
         }""")
-        assert geometry[0] <= .38 and geometry[1] < .01 and geometry[2] < .001, geometry
+        assert geometry[0] <= .005 and geometry[1] < .01 and geometry[2] >= 4, geometry
         assert not page.evaluate(r"""performance.getEntriesByType('resource').some(
             e=>/lane\/(duffle|longpuffer)\.glb/.test(e.name))""")
         seek.press('End')
@@ -66,6 +96,9 @@ def check(url):
         page.mouse.up()
         expect(pause).to_be_enabled()
         pause.click()
+        held=seek.input_value()
+        hover_sweep()
+        assert seek.input_value()==held
         seek.fill('29.4')
         expect(page.locator('#street-camera')).to_be_hidden()
         assert not page.locator('#star-style').count()
@@ -92,7 +125,7 @@ def check(url):
               return lamps;
             }""")
 
-        seek_frame(22.1)
+        seek_frame(18.2)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
         for seconds in (15.8,22.6,23,24.5,26.5):
@@ -107,7 +140,7 @@ def check(url):
         for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
-        for seconds in (27.5, 30.7, 34.7, 38):
+        for seconds in (24.1, 30.7, 34.7, 38):
             seek_frame(seconds)
             positions.append(page.locator('.roll').bounding_box())
         assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))
