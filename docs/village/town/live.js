@@ -232,6 +232,11 @@ function settledFrames(depth) {
       brush.fillRect(0, 0, sheet.width, sheet.height);
       brush.globalCompositeOperation = 'source-over';
       brush.globalAlpha = 1;
+      if (name === 'buildings') {
+        brush.globalAlpha = dusting;
+        brush.drawImage(images['shop-details'], 0, 0);
+        brush.globalAlpha = 1;
+      }
     }
     previousDepth = depth;
   }
@@ -392,11 +397,18 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','snow-window-glow','tree-glow','pavement'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','snow-window-glow','tree-glow','shop-details','pavement'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);
   images=Object.fromEntries(entries);town=data;
+  const signedBuildings = document.createElement('canvas');
+  signedBuildings.width = images.buildings.width;
+  signedBuildings.height = images.buildings.height;
+  const brush = signedBuildings.getContext('2d');
+  brush.drawImage(images.buildings, 0, 0);
+  brush.drawImage(images['shop-details'], 0, 0);
+  images.buildings = signedBuildings;
   sorted=town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})).sort((a,b)=>b.depth-a.depth);
   const params=new URLSearchParams(location.search);
   selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
