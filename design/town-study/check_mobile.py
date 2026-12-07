@@ -45,6 +45,10 @@ def check(url):
         assert response and response.ok
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
         canvas = page.locator('#town')
+        # The far edge of the plaza paving must stay behind the tree even
+        # when there are no buildings to draw.
+        tree_base = [795, 425, 25, 16]
+        empty_tree = snapshot(canvas, tree_base)
         page.locator('#guests').fill('400')
         sales = page.locator('#sales')
         add = page.get_by_role('button', name='구매 +1건')
@@ -54,6 +58,7 @@ def check(url):
         paving = [894, 508, 5, 5]
         page.wait_for_function("document.querySelector('#guests-value').textContent === '400명'")
         page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert snapshot(canvas, tree_base) == empty_tree, "Occupancy changed tree occlusion"
         unlit_paving = snapshot(canvas, paving)
         before = snapshot(canvas, block)
         add.tap()
@@ -131,12 +136,23 @@ def check(url):
         gifts = page.locator('#gifts')
         bare = snapshot(canvas, woods)
         opening_light = mean_luminance(canvas)
+        # Flat water away from the shoreline should retain the same wave pattern
+        # at every donation count, with only a uniform change in exposure.
+        def sea_samples():
+            return canvas.evaluate("""c=>{
+              const {data}=c.getContext('2d').getImageData(350,866,740,18);
+              return Array.from({length:740},(_,i)=>data[(i+740*(i%18))*4+1]);
+            }""")
+        dry_sea=sea_samples()
         page.get_by_role('button', name='기부 +1회').tap()
         expect(page.locator('#gifts-value')).to_have_text('1회')
         previous = bare
         for count in (1,25,50,65,75,85,100,125,149,150,0):
             gifts.fill(str(count))
             page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            sea=sea_samples()
+            residual=[wet-(4+(dry-4)*(1-.5823*count/150)) for wet,dry in zip(sea,dry_sea)]
+            assert max(map(abs,residual))<4, f'Settled snow patterned the sea at {count}'
             forest = snapshot(canvas, woods)
             assert .85 < mean_luminance(canvas)/opening_light < 1.15, "Snow exposure drifted"
             assert forest != previous, f'Settled woodland snow stalled at {count}'

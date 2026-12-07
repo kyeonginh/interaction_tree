@@ -1,5 +1,5 @@
 import {ornaments} from './tree-trimmings.js?v=2';
-import {plazaPieces,drawPlaza,plazaPaving,drawPaving} from './plaza.js?v=2';
+import {plazaPieces,drawPlazaPiece,plazaPaving,drawPaving} from './plaza.js?v=3';
 import {snowCoverMask} from './snow-cover.js';
 import {endingRoute} from './ending-route.js?v=4';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
@@ -8,7 +8,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=6';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=15';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=16';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -36,7 +36,7 @@ let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=6').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=7').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -217,7 +217,9 @@ function snowCanvas(base){
 }
 function finalSnow(name){
   const c=snowCanvas(images[name]),brush=c.getContext('2d');
-  brush.drawImage(images[name],0,0);
+  // Water is transparent in the baked snow passes. Preserve that alpha so
+  // the repeating deposit mask can only affect snow-receiving surfaces.
+  if(name!=='ground')brush.drawImage(images[name],0,0);
   brush.drawImage(images[name+'-dusting'],0,0);
   brush.drawImage(images[name+'-deep'],0,0);
   brush.globalCompositeOperation='source-atop';
@@ -242,12 +244,19 @@ function settledFrames(depth){
     }else{
       fullSnow[name]??=finalSnow(name);
       brush.drawImage(fullSnow[name],0,0);
+      brush.save();
       if(depth<1){
-        brush.save();brush.globalCompositeOperation='destination-in';brush.fillStyle=mask;
+        brush.globalCompositeOperation='destination-in';brush.fillStyle=mask;
         brush.fillRect(0,0,c.width,c.height);
-        brush.globalCompositeOperation='destination-over';brush.drawImage(images[name],0,0);
-        brush.restore();
       }
+      brush.globalCompositeOperation='destination-over';
+      if(name==='ground'){
+        // Evening exposure changes smoothly on bare land and open sea alike.
+        brush.fillStyle='rgba(4,4,3,'+.5823*depth+')';
+        brush.fillRect(0,0,c.width,c.height);
+      }
+      if(depth<1 || name==='ground')brush.drawImage(images[name],0,0);
+      brush.restore();
     }
   }
   const tree=winterFrames['tree-occlusion']??=snowCanvas(images['tree-occlusion']);
@@ -305,19 +314,28 @@ function paint(t) {
   drawStreetLights(ctx, sales);
   drawEndingPaths(ctx,route,shot);
   ctx.restore();
-  drawPlaza(ctx,planters,route,depth,sales>0 || shot.climb>0);
   const tile=town.tile;
-  let treePlaced=false;
   for(const b of sorted) {
+    if(b.kind==='plaza'){
+      drawPlazaPiece(ctx,b.piece,route,depth,sales>0 || shot.climb>0);
+      continue;
+    }
+    if(b.kind==='tree'){
+      ctx.drawImage(settledScene['tree-occlusion'],0,0);
+      drawTree(t,count,treePower,film);
+      const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
+      if(gathered && shot.climb<1){
+        const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.climb);
+        radial(x,y,r,r*.70,[[0,'#fff3cd'],[.26,'#ffd790'],[1,'#ffbd6d00']]);
+      }
+      drawClimb(ctx,shot,town);
+      continue;
+    }
     if(b.index>=guestCount) continue;
     let progress = 1;
     if (!motion.matches && !film && arrivals[b.index]!==undefined) progress = clamp((t-arrivals[b.index])/500);
     if(!progress)continue;
     const [x,y]=b.p;
-    if (!treePlaced && y>town.tree[1]) {
-      ctx.drawImage(settledScene['tree-occlusion'],0,0);
-      treePlaced=true;
-    }
     const drop=town.drop*(1-ease(progress));
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
@@ -329,16 +347,9 @@ function paint(t) {
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
   }
-  drawTree(t,count,treePower,film);
   if (!film && state.gifts && burstStart!==-Infinity) {
     drawGiftStar(ctx,town,(t-burstStart)/1250);
   }
-  const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
-  if(gathered && shot.climb<1){
-    const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.climb);
-    radial(x,y,r,r*.70,[[0,'#fff3cd'],[.26,'#ffd790'],[1,'#ffbd6d00']]);
-  }
-  drawClimb(ctx,shot,town);
   drawVillageGlow(ctx,shot,town);
   drawSky(ctx,shot,W,H);
   drawRisingStar(ctx,shot);
@@ -555,7 +566,6 @@ async function start(){
     const pts=group.pts??group.wire;
     if(pts?.length){const mid=pts[Math.floor(pts.length/2)];group.step=plan.stepAt(mid[0],mid[1]+12);}
   }
-  sorted=town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})).sort((a,b)=>b.depth-a.depth);
   const params=new URLSearchParams(location.search);
   selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
   if(selected>=0 && state.guests<selected+1) {
@@ -564,7 +574,13 @@ async function start(){
   }
   route=endingRoute(town);
   plazaStones=plazaPaving(route.world(town.tree));
-  planters=plazaPieces(town).sort((a,b)=>route.map([a.x,a.z])[1]-route.map([b.x,b.z])[1]);
+  planters=plazaPieces(town);
+  // Static objects participate in the same back-to-front pass at every occupancy.
+  sorted=[
+    ...town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})),
+    ...planters.map(piece=>({kind:'plaza',piece,depth:-route.map([piece.x,piece.z])[1]})),
+    {kind:'tree',depth:-town.tree[1]}
+  ].sort((a,b)=>b.depth-a.depth);
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
   visibleStreet=streetMask();

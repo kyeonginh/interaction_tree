@@ -37,6 +37,53 @@ export function frameCamera(ctx,shot,w,h) {
   ctx.setTransform(zoom,0,0,zoom,dx,shot.flight?dy:Math.min(0,dy));
 }
 
+// Fixed winter constellations frame the meteor and leave the credit column clear.
+function paintWinterStars(ctx,w){
+  ctx.save();
+  for(let i=1;i<=100;i++){
+    const x=w*((i*.61803399+.11)%1);
+    const y=80+780*((i*.41421356+.09*Math.sin(i*2.7)+1)%1);
+    ctx.fillStyle=i%5?'#cfbfab66':'#eddfc4a8';
+    ctx.beginPath();ctx.arc(x,y,i%5?.7:1.05,0,Math.PI*2);ctx.fill();
+  }
+  const reindeer=[
+    [-77,11],[-55,15],[-24,9],[4,13],[22,-13],[37,-24],[54,-19],
+    [30,-40],[15,-45],[7,-59],[24,-54],[40,-44],[48,-57],
+    [3,37],[24,51],[41,45],[-39,35],[-63,43],[-78,65],[-53,68],
+    [-19,49],[-12,62]
+  ];
+  constellation(ctx,w*.765,428,reindeer,[[0,1,2,3,4,5,6],[5,7,8,9],[8,10],[7,11,12],
+    [3,13,14,15],[1,16,17,18],[16,19],[13,20,21]],[1,3,5,9,14,18]);
+  // Upturned runners and a high seat give the sleigh a readable silhouette.
+  constellation(ctx,w*.42,430,
+    [[-64,-27],[-49,-24],[-40,-3],[-10,0],[19,-6],[34,-20],[42,-15],
+     [30,3],[12,12],[-38,15],[-51,5],[-32,27],[16,23],[38,17],[49,5],[4,11],[9,24]],
+    [[0,1,2,3,4,5,6,7,8,9,10,0],[9,11],[15,16], [11,12,13,14]], [0,3,5,11,14]);
+  constellation(ctx,w*.835,670,
+    [[-9,-28],[-1,-38],[8,-28],[19,-16],[23,8],[34,23],[8,20],[-21,23],
+     [-36,29],[-25,10],[-22,-10],[0,30],[-6,20]],
+    [[0,1,2,0,10,9,8,7,6,5,4,3,2],[12,11,6]], [1,4,8,11]);
+  ctx.restore();
+}
+function constellation(ctx,x,y,stars,chains,bright){
+  ctx.save();ctx.translate(x,y);
+  ctx.strokeStyle='#c9aa807f';ctx.lineWidth=.95;
+  for(const chain of chains){
+    ctx.beginPath();ctx.moveTo(...stars[chain[0]]);
+    for(const id of chain.slice(1))ctx.lineTo(...stars[id]);
+    ctx.stroke();
+  }
+  for(const [i,[x,y]] of stars.entries()){
+    const main=bright.includes(i),r=main?2.1:1.35;
+    if(main){
+      const halo=ctx.createRadialGradient(x,y,0,x,y,6);
+      halo.addColorStop(0,'#ffdb9f91');halo.addColorStop(1,'#ffdb9f00');
+      ctx.fillStyle=halo;ctx.fillRect(x-6,y-6,12,12);
+    }
+    ctx.fillStyle=main?'#ffebbf':'#d6c5ab';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 let sky;
 function makeSky(w) {
   const sheet = document.createElement('canvas');
@@ -46,6 +93,7 @@ function makeSky(w) {
   dusk.addColorStop(0,'#121117'); dusk.addColorStop(.55,'#1c191e');
   dusk.addColorStop(.84,'#342b2c'); dusk.addColorStop(1,'#453a36');
   brush.fillStyle=dusk; brush.fillRect(0,0,w,sheet.height);
+  paintWinterStars(brush,w);
   // Feather the horizon over the baked forest, keeping the join fully opaque.
   const edge=brush.createLinearGradient(0,1024,0,sheet.height);
   edge.addColorStop(0,'#000'); edge.addColorStop(1,'transparent');
@@ -109,19 +157,33 @@ export function drawClimb(ctx, shot, town) {
   for(let strand=0;strand<heads;strand++){
     const head=shot.climb**(1+.09*strand);
     const start=Math.max(0,head-.30);
-    let px,py;
+    const phase=strand*2*Math.PI/heads;
+    const position=t=>{
+      const angle=t*8+phase;
+      return [mix(x,sx,t)+radius*(1-t)*.91*Math.sin(angle),
+        base-h*t+6*(1-t)*Math.cos(angle)];
+    };
     ctx.beginPath();
-    for(let i=0;i<=24;i++){
-      const t=mix(start,head,i/24),angle=t*8+strand*2*Math.PI/heads;
-      px=mix(x,sx,t)+radius*(1-t)*.91*Math.sin(angle);
-      py=base-h*t+6*(1-t)*Math.cos(angle);
-      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    // Intersect the trail with each camera-facing half turn. Including the
+    // exact silhouette crossings keeps the line continuous up to either edge.
+    for(let turn=0;turn<=2;turn++){
+      const middle=turn*2*Math.PI;
+      const from=Math.max(start,(middle-Math.PI/2-phase)/8);
+      const to=Math.min(head,(middle+Math.PI/2-phase)/8);
+      if(from>=to)continue;
+      ctx.moveTo(...position(from));
+      const steps=Math.ceil((to-from)*80);
+      for(let i=1;i<=steps;i++)ctx.lineTo(...position(mix(from,to,i/steps)));
     }
     ctx.strokeStyle='#ffc77766';ctx.lineWidth=7;ctx.stroke();
     ctx.strokeStyle=strand%2?'#ffda96':'#fff2ce';ctx.lineWidth=2.2;ctx.stroke();
+    const front=Math.cos(head*8+phase);
+    if(front<=0)continue;
+    const [px,py]=position(head);
+    ctx.save();ctx.globalAlpha*=Math.min(1,front/.2);
     const glow=ctx.createRadialGradient(px,py,0,px,py,10);
     glow.addColorStop(0,'#fff5d7');glow.addColorStop(.25,'#ffe2a3');
-    glow.addColorStop(1,'#ffc57600');ctx.fillStyle=glow;ctx.fillRect(px-10,py-10,20,20);
+    glow.addColorStop(1,'#ffc57600');ctx.fillStyle=glow;ctx.fillRect(px-10,py-10,20,20);ctx.restore();
   }
   ctx.restore();
 }

@@ -310,12 +310,16 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
       tip.position.set(x,.028,z);pool.position.set(x,.012,z);
     }
     const d=route.total*shot.thread;
-    const eyeDistance=shot.reduced?route.total*.5:d-1.55;
+    const lastLeg=route.legs.at(-1);
+    const approach=shot.reduced?0:Math.max(0,(d-lastLeg.start)/(lastLeg.end-lastLeg.start));
+    const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
     const [eyeX,eyeZ]=route.at(eyeDistance);
     camera.position.set(eyeX,.52,eyeZ);
     const target=route.at(Math.max(0,eyeDistance)+1.65);
-    const approach=Math.max(0,(d-route.legs.at(-1).start)/(route.total-route.legs.at(-1).start));
-    camera.lookAt(target[0],.27+1.24*approach,target[1]);
+    // Keep the ground-level light in the lower third through the final approach.
+    camera.lookAt(target[0],.27+.40*approach,target[1]);
+    const fov=51+10*approach;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
     snowGeo.setDrawRange(0,flakes);
     for(let i=0;i<flakes;i++){

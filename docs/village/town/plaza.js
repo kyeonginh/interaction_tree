@@ -48,32 +48,30 @@ export function drawPaving(ctx,stones,route){
     ctx.closePath();ctx.fillStyle=color;ctx.fill();
   }
 }
-export function drawPlaza(ctx,pieces,route,snow,lit){
+export function drawPlazaPiece(ctx,p,route,snow,lit){
   const up=30;
   function face(points,color){
     ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);
     for(const p of points.slice(1))ctx.lineTo(...p);
     ctx.closePath();ctx.fill();
   }
-  for(const p of pieces){
-    if(p.bulb && !lit)continue;
-    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
-      const [x,y]=route.map([p.x+a*p.w/2,p.z+b*p.d/2]);
-      return [x,y-p.y*up];
-    });
-    if(p.sprig){
-      const [x,y]=route.map([p.x,p.z]),tip=[x,y-(p.y+p.h)*up];
-      for(const [i,j] of [[0,1],[1,2],[2,3],[3,0]])face([corners[i],corners[j],tip],p.color);
-      if(snow){
-        const cap=corners.map(q=>[tip[0]+(q[0]-tip[0])*.58,tip[1]+(q[1]-tip[1])*.58]);
-        ctx.save();ctx.globalAlpha=.82*snow;face([cap[0],cap[1],tip],'#c6c3ae');face([cap[1],cap[2],tip],'#d5cebb');ctx.restore();
-      }
-      continue;
+  if(p.bulb && !lit)return;
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
+    const [x,y]=route.map([p.x+a*p.w/2,p.z+b*p.d/2]);
+    return [x,y-p.y*up];
+  });
+  if(p.sprig){
+    const [x,y]=route.map([p.x,p.z]),tip=[x,y-(p.y+p.h)*up];
+    for(const [i,j] of [[0,1],[1,2],[2,3],[3,0]])face([corners[i],corners[j],tip],p.color);
+    if(snow){
+      const cap=corners.map(q=>[tip[0]+(q[0]-tip[0])*.58,tip[1]+(q[1]-tip[1])*.58]);
+      ctx.save();ctx.globalAlpha=.82*snow;face([cap[0],cap[1],tip],'#c6c3ae');face([cap[1],cap[2],tip],'#d5cebb');ctx.restore();
     }
-    const top=corners.map(([x,y])=>[x,y-p.h*up]);
-    for(const [i,j] of [[0,1],[1,2]])face([corners[i],corners[j],top[j],top[i]],p.color);
-    face(top,p.color);
-    if(p.snow && snow){ctx.save();ctx.globalAlpha=.80*snow;face(top,'#c7bfae');ctx.restore();}
-    if(p.bulb){ctx.save();ctx.shadowColor='#ffbc59';ctx.shadowBlur=3;face(top,'#fff1ca');ctx.restore();}
+    return;
   }
+  const top=corners.map(([x,y])=>[x,y-p.h*up]);
+  for(const [i,j] of [[0,1],[1,2]])face([corners[i],corners[j],top[j],top[i]],p.color);
+  face(top,p.color);
+  if(p.snow && snow){ctx.save();ctx.globalAlpha=.80*snow;face(top,'#c7bfae');ctx.restore();}
+  if(p.bulb){ctx.save();ctx.shadowColor='#ffbc59';ctx.shadowBlur=3;face(top,'#fff1ca');ctx.restore();}
 }
