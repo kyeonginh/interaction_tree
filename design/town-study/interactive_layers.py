@@ -1,6 +1,6 @@
 """Bake fixed-camera scenery and independently placeable buildings for the web simulator.
 
-TOWN_INTERACTIVE_LAYERS=1 TOWN_AUDIENCE=300 TOWN_NIGHT_STUDY=festival
+TOWN_INTERACTIVE_LAYERS=1 TOWN_AUDIENCE=400 TOWN_NIGHT_STUDY=festival
 TOWN_RENDER_DIR=<output> blender -b -P design/town-study/evening_study.py
 """
 import json
@@ -63,6 +63,18 @@ def bake(town, admissions, windows, festive_bulbs, glow):
             obj.data.energy = 0
     render('ground', 0)
     render('ground-snow', 1)
+    # Bake the reflected light on the actual needles, baubles and surrounding ground.
+    uplights = []
+    for dx, dy, z, energy in ((.78,-.84,.62,38),(-.38,-.67,1.37,24),(.58,-.3,2.12,19),(.2,-.22,2.95,8)):
+        lamp = bpy.data.lights.new('트리 샴페인 조명', 'POINT')
+        lamp.color, lamp.energy, lamp.shadow_soft_size = (1, .69, .33), energy, .33
+        obj = bpy.data.objects.new(lamp.name, lamp)
+        scene.collection.objects.link(obj)
+        obj.location = tree_point(dx, dy, z)
+        uplights.append(lamp)
+    render('tree-lit', 0)
+    for lamp in uplights:
+        lamp.energy = 0
     road = [{'cell': [x, -y], 'p': project(x, -y)} for x, y in town.plan['roads']]
     ornaments = []
     for z, radius, count in [(.47, .75, 24), (.97, .64, 21), (1.45, .53, 18),

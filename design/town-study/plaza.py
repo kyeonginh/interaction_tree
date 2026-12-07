@@ -49,9 +49,11 @@ def reserve_sightline(town, slots, count):
                             if clear(slot):
                                 spares.append(slot)
                             break
-    result = []
-    for guest in slots[:count]:
-        if clear(guest):
+    # Preserve the reviewed 300-person arrangement when extending it to 400.
+    result = reserve_sightline(town, slots, 300) if count > 300 else []
+    claimed = {(s["col"], s["row"]) for s in result}
+    for guest in slots[len(result):count]:
+        if (guest["col"], guest["row"]) not in claimed and clear(guest):
             result.append(guest)
             continue
         # Keep the chosen venue and finish. These spare plots already face a street.

@@ -12,6 +12,7 @@ const ease = x => 1 - (1 - clamp(x)) ** 3;
 const version = new URL(import.meta.url).search;
 let town, images, sorted, selected = -1, arrivals = [], routes = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
+let giftFrom = 0;
 let lastWeather = false, dirty = true;
 let visibleStreet;
 let endingFrom = 0, endingStart = -Infinity, endingDuration = 1;
@@ -86,7 +87,11 @@ function change(key, value) {
     arrivals.length = value;
     for (let i=old; i<value; i++) arrivals[i] = now + Math.min(260,(i-old)*18);
   }
-  if (key === 'gifts') burstStart = value>old ? now : -Infinity;
+  if (key === 'gifts') {
+    giftFrom = giftLightAt(now);
+    stormFrom = stormAt(now);
+    burstStart = value>old ? now : -Infinity;
+  }
   state[key] = value;
   refreshControls();
   dirty = true;
@@ -145,17 +150,36 @@ function drawLanes(sales, finale) {
     if(t<1) dot(ex,ey,2.2,'#fff0b0');
   }
 }
-function drawTree(finale) {
-  const power=ease((finale-.77)/.12);
+function giftLightAt(t) {
+  const age = t-burstStart;
+  if (!state.gifts || age >= 5500) return 0;
+  if (motion.matches) return .76;
+  const rise = giftFrom + (.86-giftFrom)*ease(age/480);
+  return rise*(1-clamp((age-3100)/2400));
+}
+function drawTree(t,finale,power) {
   if (!power) return;
   const [x,y]=town.tree, [sx,sy]=town.star;
   ctx.globalAlpha=power;
   radial(x,y-(y-sy)*.45,(y-sy)*.33,(y-sy)*.58,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
+  let index=0;
+  const shimmer = !motion.matches && t-burstStart<5500;
   for(const [px,py] of town.ornaments) {
-    radial(px,py,4.9,4.9,[[0,'#fff2c9'],[.28,'#ffd674c9'],[1,'#ffbd4900']]);
-    dot(px,py,1.35,'#fff4c5');
+    const wave=shimmer ? Math.max(0,Math.sin((t-burstStart)*.004+index*2.4))**5 : 0;
+    const r=5.4+wave*4;
+    radial(px,py,r,r,[[0,'#fff9d9'],[.30,'#ffd674d9'],[1,'#ffbd4900']]);
+    dot(px,py,1.5+.7*wave,'#fff7d6');
+    if(wave>.65 && index%3===0){
+      ctx.strokeStyle='#fff5d3';ctx.lineWidth=1.1;ctx.beginPath();
+      ctx.moveTo(px-3.8*wave,py);ctx.lineTo(px+3.8*wave,py);
+      ctx.moveTo(px,py-5*wave);ctx.lineTo(px,py+5*wave);ctx.stroke();
+    }
+    index++;
   }
-  radial(sx,sy,13,13,[[0,'#ffffd1'],[.2,'#ffd888bd'],[1,'#ffc15700']]);
+  const crown = ease((finale-.77)/.12);
+  if (!crown) {ctx.globalAlpha=1;return;}
+  ctx.globalAlpha=crown;
+  radial(sx,sy,18,18,[[0,'#ffffd1'],[.2,'#ffd888bd'],[1,'#ffc15700']]);
   ctx.fillStyle='#fff1ba'; ctx.beginPath();
   for(let i=0;i<10;i++){
     const a=i*Math.PI/5-Math.PI/2,r=i%2?2.6:6.4;
@@ -171,10 +195,19 @@ function drawTree(finale) {
   ctx.globalAlpha=1;
 }
 function paint(t) {
-  const snow = state.gifts ? .14+.78*Math.sqrt(clamp(state.gifts/30)) : 0;
+  const progress = clamp(state.gifts/150);
+  const snow = progress ? .015+.76*progress*(1.65-.65*progress) : 0;
   ctx.drawImage(images.ground,0,0);
   if(snow){ctx.globalAlpha=snow;ctx.drawImage(images['ground-snow'],0,0);ctx.globalAlpha=1;}
   const finale=endingAt(t)/100;
+  const treePower=Math.max(giftLightAt(t),ease((finale-.77)/.12));
+  if(treePower){
+    ctx.save();
+    ctx.globalAlpha=treePower;
+    ctx.globalCompositeOperation='lighter';
+    ctx.drawImage(images['tree-glow'],...town.treeGlowOrigin);
+    ctx.restore();
+  }
   showCredits(100*finale);
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
@@ -196,34 +229,70 @@ function paint(t) {
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
   }
-  drawTree(finale);
+  drawTree(t,finale,treePower);
 }
-// All flakes follow deterministic paths, so scrubbing has no emitter backlog.
-function snowfall(t) {
-  const age=(t-burstStart)/1000;
-  const active=state.gifts>0 && age<4.5 && !motion.matches;
-  if(active || lastWeather) weather.clearRect(0,0,W,H);
-  if(active){
-    const fade=Math.min(1,age*4+.08,(4.5-age)*1.4);
-    weather.fillStyle='#e3edf7';
-    for(let i=0;i<154;i++){
-      const x=((i*.618033989%1)*W+age*(5+i%5)+4*Math.sin(i+age))%W;
-      const y=((i*.754877666%1)*H+age*(17+i%21))%H;
-      weather.globalAlpha=fade*(.34+.09*(i%6));
-      weather.beginPath();weather.arc(x,y,.8+(i%4)*.42,0,Math.PI*2);weather.fill();
+// Repeat seamless snow sheets at three distances. A burst changes their opacity;
+// positions keep advancing even when another donation arrives mid-shower.
+function snowSheet(size,count,minRadius,maxRadius,seed){
+  const sheet=document.createElement('canvas');
+  sheet.width=sheet.height=size;
+  const brush=sheet.getContext('2d');
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  for(let i=0;i<count;i++){
+    const x=random()*size,y=random()*size,r=minRadius+random()*(maxRadius-minRadius);
+    const opacity=.55+.4*random();
+    // Wrap the edges of large, soft foreground flakes across the pattern seam.
+    for(const dx of [0,x<r?size:-size])for(const dy of [0,y<r?size:-size]){
+      const px=x+dx,py=y+dy;
+      if(px+r<0 || px-r>size || py+r<0 || py-r>size)continue;
+      const g=brush.createRadialGradient(px,py,0,px,py,r);
+      g.addColorStop(0,'rgba(252,253,255,'+opacity+')');
+      g.addColorStop(.43,'rgba(244,249,255,'+opacity*.85+')');
+      g.addColorStop(1,'rgba(225,236,251,0)');
+      brush.fillStyle=g;brush.fillRect(px-r,py-r,2*r,2*r);
     }
-    weather.globalAlpha=1;
   }
-  lastWeather=active;
-  return active;
+  return weather.createPattern(sheet,'repeat');
+}
+let snowSheets;
+let stormFrom=0;
+function stormAt(t){
+  const age=(t-burstStart)/1000;
+  if(!state.gifts || age>=5.8 || motion.matches)return 0;
+  return (stormFrom+(1-stormFrom)*ease(age/.68))*(1-ease((age-3.1)/2.7));
+}
+function snowfall(t) {
+  const storm=stormAt(t);
+  if(storm || lastWeather) weather.clearRect(0,0,W,H);
+  if(storm){
+    snowSheets ??= [snowSheet(568,240,.85,2.6,74),snowSheet(668,160,2.3,5.6,310),snowSheet(825,77,5.4,11.5,940)];
+    const seconds=t/1000;
+    weather.fillStyle='rgba(205,222,241,'+.16*storm+')';
+    weather.fillRect(0,0,W,H);
+    for(let i=0;i<snowSheets.length;i++){
+      weather.save();
+      const dx=(seconds*[10,23,46][i]+Math.sin(seconds*.66+i)*[4,8,17][i])%[568,668,825][i];
+      const dy=(seconds*[37,84,163][i])%[568,668,825][i];
+      weather.translate(dx,dy);
+      weather.globalAlpha=storm*[.86,.96,.89][i];weather.fillStyle=snowSheets[i];
+      weather.fillRect(-dx,-dy,W,H);
+      weather.restore();
+    }
+    canvas.style.filter='blur('+(storm*.82).toFixed(2)+'px)';
+  }else if(lastWeather){
+    canvas.style.filter='';
+  }
+  lastWeather=Boolean(storm);
+  return lastWeather;
 }
 function schedule(){if(town && !frame)frame=requestAnimationFrame(tick);}
 function tick(t){
   frame=0;
   const moving=!motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880 || t<endingStart+endingDuration+30);
-  if(dirty || moving){paint(t);dirty=false;}
+  const lighting=t<burstStart+5510;
+  if(dirty || moving || lighting){paint(t);dirty=false;}
   const snowing=snowfall(t);
-  if(moving || snowing){dirty=moving;schedule();}
+  if(moving || lighting || snowing){dirty=moving || lighting;schedule();}
 }
 function expanded(on){
   stage.classList.toggle('expanded',on);
@@ -235,7 +304,7 @@ byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{dirty=true;schedule();});
 byId('reset').onclick=()=>{
-  byId("sales").max = 120; byId("gifts").max = 30;
+  byId("sales").max = 120; byId("gifts").max = 150;
   Object.assign(state,{guests:0,sales:0,gifts:0,ending:0});
   endingFrom=lightFrom=0;endingStart=lightStart=burstStart=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
@@ -247,7 +316,7 @@ for(const button of document.querySelectorAll('[data-increment]')) {
 async function start(){
   const [data, entries]=await Promise.all([
     fetch('layers/scene.json'+version).then(r=>{if(!r.ok)throw Error();return r.json();}),
-    Promise.all(['ground','ground-snow','buildings','buildings-snow'].map(async name=>{
+    Promise.all(['ground','ground-snow','buildings','buildings-snow','tree-glow'].map(async name=>{
       const img=new Image();img.src='layers/'+name+'.webp'+version;await img.decode();return [name,img];
     }))
   ]);

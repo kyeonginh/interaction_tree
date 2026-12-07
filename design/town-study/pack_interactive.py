@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 
 def pack(source, destination):
@@ -19,6 +19,22 @@ def pack(source, destination):
             graded = Image.merge('RGBA', (r.point(lambda n: round(.83*n)),
                                           g.point(lambda n: round(.90*n)), b, a))
             graded.save(destination / (name + '.webp'), quality=90, method=6)
+    # Add only the tree lights' contribution over any snow depth.
+    x, y = layout['tree']
+    _, top = layout['star']
+    box = (round(x-119), round(top-25), round(x+119), round(y+55))
+    def crop(name):
+        cleaned = source / (name + '-clean.png')
+        with Image.open(cleaned if cleaned.is_file() else source / (name + '.png')) as frame:
+            return frame.convert('RGB').crop(box)
+    reflected = ImageChops.subtract(crop('tree-lit'), crop('ground'))
+    mask = Image.new('L', reflected.size)
+    w, h = mask.size
+    ImageDraw.Draw(mask).rectangle((12, 12, w-13, h-13), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(4))
+    Image.composite(reflected, Image.new('RGB', reflected.size), mask).save(
+        destination / 'tree-glow.webp', quality=93, method=6)
+    layout['treeGlowOrigin'] = list(box[:2])
     (destination / 'scene.json').write_text(json.dumps(layout, separators=(',', ':')))
 
 

@@ -315,13 +315,27 @@ def decorate(town, admissions, central_tree=False):
                 bulb((px, py, pz), 0.038, 4)
             else:
                 radius = 0.109 * (1 - 0.07 * j)
+                kind = (j + i//4) % 3 if central_tree else 0
+                if kind == 2:
+                    # A folded ivory bow viewed along the local branch tangent.
+                    tangent = Vector((-math.sin(a), math.cos(a), 0))
+                    up = Vector((0, 0, 1))
+                    knot = Vector((px, py, pz))
+                    for sign in (-1, 1):
+                        side = sign * radius * tangent
+                        face([knot, knot+side*1.23+up*radius*.68,
+                              knot+side*1.38-up*radius*.38], 9)
+                        face([knot, knot+side*.66-up*radius*1.08,
+                              knot+side*.20-up*radius*1.15], 9)
+                    bulb(knot, radius*.30, 8)
+                    continue
                 for lo, hi in zip((-1.48, -0.72, 0, 0.72), (-0.72, 0, 0.72, 1.48)):
                     rod(
                         (px, py, pz + radius * math.sin(lo)),
                         (px, py, pz + radius * math.sin(hi)),
                         radius * math.cos(lo),
                         radius * math.cos(hi),
-                        3,
+                        8 if kind == 1 else 3,
                         10,
                     )
                 rod(
@@ -342,6 +356,9 @@ def decorate(town, admissions, central_tree=False):
     mesh.from_pydata(vertices, [], faces)
     for m in (dark, green, needles, berry, gold, wire_gold, amber, pearl):
         mesh.materials.append(m)
+    if central_tree:
+        for name, tone in (("샴페인 금빛 오너먼트", "EABE6E"), ("아이보리 벨벳 리본", "FFEDCE")):
+            mesh.materials.append(town.material(name, tone))
     mesh.polygons.foreach_set("material_index", slots)
     town.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
     print(f"Festival scene: {posts} additional street lamps, market garlands, 1 spruce", flush=True)
