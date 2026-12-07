@@ -6,7 +6,6 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const mat = color => new T.MeshStandardMaterial({color,roughness:1,flatShading:true});
 const glow = color => new T.MeshBasicMaterial({color});
-const mix = (a,b,t) => a+(b-a)*t;
 const colorways = {fir:[0x215649,0xb5c8ad],peach:[0xcf8f72,0xb67968],coral:[0xa13243,0xe1baa3]};
 
 function mesh(group, geometry, material, x,y,z) {
@@ -19,7 +18,7 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
+export async function createLane(town,route,planters,bed,maskAtDepth,segments,roadsideImage) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
@@ -80,18 +79,36 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
   const snowMap=texture(128,()=>{});
   snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;
   const tint=new T.Color(0xc7c0b3);
-  function snowSurface(material,amount){
+  // Sample the same projected snowbanks as the overhead view, including intersections.
+  const bankMap=new T.Texture(roadsideImage);
+  bankMap.needsUpdate=true;
+  const [ox,oy]=route.map([0,0]), [xx,xy]=route.map([1,0]), [zx,zy]=route.map([0,1]);
+  const bankProjection=new T.Matrix3().set(
+    (xx-ox)/town.width,(zx-ox)/town.width,ox/town.width,
+    (oy-xy)/town.height,(oy-zy)/town.height,1-oy/town.height,0,0,1);
+  function snowSurface(material,amount,receiver='plain'){
     material.onBeforeCompile=shader=>{
       shader.uniforms.snowMap={value:snowMap};
       shader.uniforms.snowTint={value:tint};
       shader.vertexShader='varying vec2 vSnowGround;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\nvSnowGround=(modelMatrix*vec4(transformed,1.)).xz*.72;');
+      let weight=amount.toFixed(2);
+      if(receiver==='bank'){
+        shader.uniforms.bankMap={value:bankMap};
+        shader.uniforms.bankProjection={value:bankProjection};
+        shader.fragmentShader='uniform sampler2D bankMap; uniform mat3 bankProjection;\n'+shader.fragmentShader;
+        weight+='*texture2D(bankMap,(bankProjection*vec3(vSnowGround/.72,1.)).xy).a';
+      }
+      if(receiver==='branches')weight+='*smoothstep(.046,.081,vColor.g)';
       shader.fragmentShader='varying vec2 vSnowGround; uniform sampler2D snowMap; uniform vec3 snowTint;\n'+
         shader.fragmentShader.replace('#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,snowTint,texture2D(snowMap,vSnowGround).a*'+amount.toFixed(2)+');');
+          '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,snowTint,texture2D(snowMap,vSnowGround).a*'+weight+');');
     };
-    material.customProgramCacheKey=()=>String(amount);
+    material.customProgramCacheKey=()=>receiver+amount;
   }
+  snowSurface(firBranches,.87,'branches');
+  snowSurface(pine,.42);
+  snowSurface(pineTip,.60);
   const plazaBulbs=[],sprig=new T.ConeGeometry(.66,1,5);
   for(const piece of planters){
     const material=piece.bulb?glow(piece.color):mat(piece.color);
@@ -133,15 +150,59 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
   });
   paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(1.4,1.4);paving.anisotropy=4;
   const paver=new T.MeshStandardMaterial({map:paving,roughness:1});
-  for(const [a,b] of town.endingRoads){
-    const [x,z]=world(a),[ex,ez]=world(b);
+  snowSurface(paver,.95,'bank');
+  const roadSegments=town.endingRoads.map(pair=>pair.map(world));
+  const deposits=[];
+  function crossesRoad(x,z,own){
+    return roadSegments.some(segment=>{
+      if(segment===own)return false;
+      const [[a,b],[c,d]]=segment, dx=c-a,dz=d-b;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+      return Math.hypot(x-a-t*dx,z-b-t*dz)<.30;
+    });
+  }
+  for(const segment of roadSegments){
+    const [[x,z],[ex,ez]]=segment;
     if(Math.min(x,ex)>12 || Math.max(x,ex)<route.at(0)[0]-2 || Math.min(z,ez)>16 || Math.max(z,ez)<-9) continue;
     const length=Math.hypot(ex-x,ez-z);
+    const dx=(ex-x)/length,dz=(ez-z)/length;
+    for(const side of [-1,1]){
+      for(let along=.14;along<length;along+=.21+.062*Math.sin(along*7+x)){
+        const cx=x+along*dx,cz=z+along*dz;
+        const drift=.5+.25*Math.sin(4*cx+1.2*cz)+.25*Math.sin(5*cz-1.8*cx);
+        const offset=side*(.335+.014*Math.sin(along*13+x+z));
+        const bx=cx-offset*dz,bz=cz+offset*dx;
+        if(drift>.17 && !crossesRoad(bx,bz,segment))
+          deposits.push({x:bx,z:bz,angle:-Math.atan2(dz,dx),drift});
+      }
+    }
     const polygon=new T.PlaneGeometry(length+.02,.76);
     const uv=polygon.attributes.uv;
     for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*length/.76);
     const street=mesh(scene,polygon,paver,(x+ex)/2,.001,(z+ez)/2);
     street.rotation.order='YXZ';street.rotation.x=-Math.PI/2;street.rotation.y=-Math.atan2(ez-z,ex-x);
+  }
+  // Shallow windrows sit on top of the flagstones and leave crossings open.
+  const mound=new T.SphereGeometry(1,9,4,0,2*Math.PI,0,Math.PI/2);
+  const shades=[],normals=mound.attributes.normal;
+  for(let i=0;i<normals.count;i++){
+    const shade=new T.Color(0x8c8176).lerp(new T.Color(0xccc6ba),normals.getY(i));
+    shades.push(shade.r,shade.g,shade.b);
+  }
+  mound.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+  const banks=new T.InstancedMesh(mound,new T.MeshBasicMaterial({vertexColors:true}),deposits.length);
+  const bankStamp=new T.Object3D();
+  scene.add(banks);
+  function settleRoads(depth){
+    banks.visible=depth>0;
+    if(!depth)return;
+    deposits.forEach(({x,z,angle,drift},i)=>{
+      const size=depth*(.42+.66*drift);
+      bankStamp.position.set(x,.002,z);bankStamp.rotation.y=angle;
+      bankStamp.scale.set(.25*Math.sqrt(size),(.012+.024*drift)*size,(.075+.085*drift)*size);
+      bankStamp.updateMatrix();banks.setMatrixAt(i,bankStamp.matrix);
+    });
+    banks.instanceMatrix.needsUpdate=true;banks.computeBoundingSphere();
   }
   // Store intensity independently from colour, including the nearly transparent rim.
   const size=64,falloff=new Uint8Array(size*size*4);
@@ -283,10 +344,10 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
     return {path,strips,tip,pool};
   });
   // Each flake has a fixed world-space seed; pausing or seeking re-creates the same snowfall.
-  const seeds=Array.from({length:1100},(_,i)=>{
+  const seeds=Array.from({length:920},(_,i)=>{
     const frac=x=>x-Math.floor(x);
-    return [mix(route.at(0)[0]-2,4,frac(i*.61803399)),frac(i*.75487766)*2.7,
-            mix(-3,13,frac(i*.41421356)),.18+.21*frac(i*.32471796)];
+    return [12*frac(i*.61803399),frac(i*.75487766)*2.7,
+            12*frac(i*.41421356),.18+.21*frac(i*.32471796)];
   });
   const snowGeo=new T.BufferGeometry(), positions=new T.Float32BufferAttribute(seeds.length*3,3);
   snowGeo.setAttribute('position',positions);
@@ -295,7 +356,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
     gradient.addColorStop(0,'#fffaf0');gradient.addColorStop(.5,'#fffaf0dc');gradient.addColorStop(1,'#fffaf000');
     c.fillStyle=gradient;c.fillRect(0,0,n,n);
   });
-  const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.021,map:flakeMap,opacity:.86,transparent:true,depthWrite:false}));
+  const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.028,map:flakeMap,opacity:.86,transparent:true,depthWrite:false}));
   snow.frustumCulled=false;scene.add(snow);
   let lastDepth=-1;
   let signature='';
@@ -306,6 +367,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
       litStreet.count=strips.filter(s=>s.start<=state.sales).length;
       const snow=Math.min(1,state.gifts/150);
       if(snow!==lastDepth){
+        settleRoads(snow);
         const c=snowMap.image.getContext('2d');c.clearRect(0,0,128,128);
         c.fillStyle=maskAtDepth(snow);c.fillRect(0,0,128,128);snowMap.needsUpdate=true;lastDepth=snow;
       }
@@ -374,12 +436,15 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
       }
     }
     for(const w of walkers.slice(residents.length))if(w)w.group.visible=false;
-    const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
+    const flakes=shot.reduced?0:Math.round(seeds.length*Math.sqrt(lastDepth));
     snowGeo.setDrawRange(0,flakes);
     for(let i=0;i<flakes;i++){
       const [sx,sy,sz,velocity]=seeds[i],t=shot.seconds;
       const drop=sy-velocity*t;
-      positions.setXYZ(i,sx+.095*Math.sin(t*.68+i),drop-2.7*Math.floor(drop/2.7),sz+.065*Math.sin(t*.41+i));
+      // Repeat world-space cells around the camera, keeping nearby flakes fixed on turns.
+      const x=sx+.095*Math.sin(t*.68+i),z=sz+.065*Math.sin(t*.41+i);
+      positions.setXYZ(i,x-12*Math.floor((x-eyeX+6)/12),drop-2.7*Math.floor(drop/2.7),
+                         z-12*Math.floor((z-eyeZ+6)/12));
     }
     positions.needsUpdate=true;
     renderer.render(scene,camera);

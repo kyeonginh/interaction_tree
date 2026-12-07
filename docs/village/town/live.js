@@ -48,7 +48,7 @@ function prepareResidents(){
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=12').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments)).then(view=>{
+  import('./lane/street.js?v=13').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -260,6 +260,7 @@ function finalSnow(name){
   brush.fillStyle=name==='ground'?'rgba(4,4,3,.5823)':'rgba(4,4,3,.6551)';
   brush.fillRect(0,0,c.width,c.height);
   brush.globalCompositeOperation='source-over';
+  if(name==='ground')brush.drawImage(images['roadside-snow'],0,0);
   if(name==='buildings')brush.drawImage(images['shop-details'],0,0);
   return c;
 }
@@ -297,6 +298,13 @@ function settledFrames(depth){
   const brush=tree.getContext('2d');
   brush.clearRect(0,0,tree.width,tree.height);brush.drawImage(images['tree-occlusion'],0,0);
   brush.save();brush.globalCompositeOperation='source-in';brush.drawImage(winterFrames.ground,0,0);brush.restore();
+  const powder=winterFrames.treePowder??=snowCanvas(images['tree-snow']);
+  const powderBrush=powder.getContext('2d');
+  powderBrush.clearRect(0,0,powder.width,powder.height);
+  powderBrush.drawImage(images['tree-snow'],0,0);
+  powderBrush.save();powderBrush.globalCompositeOperation='destination-in';
+  powderBrush.fillStyle=mask;powderBrush.fillRect(0,0,powder.width,powder.height);powderBrush.restore();
+  brush.drawImage(powder,0,0);
   previousDepth=depth;
   return winterFrames;
 }
@@ -308,7 +316,7 @@ function paint(t) {
   stage.classList.toggle('in-ending',film);
   const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
-  filmSnow=Math.max(depth,.30*shot.laneFade)*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
+  filmSnow=depth*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
   const sales = film ? state.sales : salesAt(t);
   const residents=walks.poses(sales,film?filmWalkStart+ms:t+walkOffset,motion.matches);
   if(lane){
@@ -584,7 +592,7 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','residents'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','tree-snow','roadside-snow','residents'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);
