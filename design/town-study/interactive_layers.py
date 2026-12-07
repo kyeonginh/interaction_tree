@@ -134,5 +134,14 @@ def bake(town, admissions, windows, festive_bulbs, glow):
     scene.render.film_transparent = True
     scene.render.resolution_x, scene.render.resolution_y = columns*tile, rows*tile
     camera.data.ortho_scale = units*columns*tile
+    # shop_details.py adds the approved rooftop book once, with its own lighting.
+    # Render the shell beneath it in the shared dry and snowy sprite sheets.
+    for material in bpy.data.materials:
+        if material.name.split('.')[0] not in ('book_paper', 'book_cover', 'book_fold', 'bookmark'):
+            continue
+        nodes = material.node_tree.nodes
+        output = next(node for node in nodes if node.type == 'OUTPUT_MATERIAL' and node.is_active_output)
+        clear = nodes.new('ShaderNodeBsdfTransparent')
+        material.node_tree.links.new(clear.outputs[0], output.inputs['Surface'])
     render('buildings', 0)
     render('buildings-snow', 1)

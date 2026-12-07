@@ -9,6 +9,8 @@ import random
 
 import numpy as np
 
+from venue_fit import frontage_bounds
+
 import bpy
 from mathutils import Vector
 
@@ -410,7 +412,7 @@ def shop_frontages(town, admissions, width_ratio):
             for i in face.vertices
         }
         points = np.array([mesh.vertices[i].co[:] for i in visible])
-        bounds[venue] = (points.min(axis=0), points.max(axis=0))
+        bounds[venue] = frontage_bounds(venue, points)
     for index, guest in enumerate(admissions, 1):
         x, y = guest["col"], -guest["row"]
         dx, row = offsets[guest["quarterTurn"]]

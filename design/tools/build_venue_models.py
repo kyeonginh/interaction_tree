@@ -245,10 +245,6 @@ def shops(kind,form):
         else:
             building(8,9,43,54,68);box(6,7,47,58,68,3,'roof')
             building(47,19,38,60,47);box(45,17,42,64,47,3,'roof')
-        for x1,x2,z1,z2 in [(14,32,48,47),(32,49,47,42),(49,65,42,47),(65,82,47,49)]:
-            for dz,h,mat in [(0,1.6,'ink'),(1.6,4,'trim')]:
-                profile([(x1,z1+dz),(x2,z2+dz),(x2,z2+dz+h),(x1,z1+dz+h)],74,24,mat)
-        for x in (23,71):rod((x,79,30),(x,94,46),1.5)
     elif kind=='record-shop':
         if form==1:
             outline=[(6,10),(92,10),(92,58),(73,78),(6,78)]

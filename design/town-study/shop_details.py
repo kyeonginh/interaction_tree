@@ -3,6 +3,7 @@
 Run with blender -b -P design/town-study/shop_details.py after packing the atlases.
 """
 import json
+import sys
 from pathlib import Path
 
 import bpy
@@ -10,6 +11,9 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageFilter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from venue_fit import frontage_bounds
 
 ROOT = Path(__file__).resolve().parents[2] / 'docs/village'
 LAYERS = ROOT / 'town/layers'
@@ -22,8 +26,6 @@ def detail_at(venue, role, point, normal):
     x, y, z = point
     if venue.startswith('record-shop'):
         return role in ('ink', 'trim', 'stone') and z >= .395
-    if venue.startswith('bookstore'):
-        return y < -.235 and .397 < z < .56 and role in ('trim', 'ink')
     if venue.startswith(STALLS) and z > .49:
         # Keep the outer lip and the hanging valance. Snow stays on the canopy.
         umbrella_rim = venue == 'hotteok-1' and ((x-.02)/.39)**2 + ((y-.19)/.25)**2 > .64
@@ -38,7 +40,8 @@ def project_masks(venue, mesh, front, basis, tile):
     roles = [mesh.materials[p.material_index].name.split('.')[0] for p in mesh.polygons]
     verts = np.array([v.co[:] for v in mesh.vertices])
     used = [n for face, role in zip(faces, roles) if role != 'ground' for n in face]
-    span = np.ptp(verts[used], axis=0)
+    low, high = frontage_bounds(venue, verts[used])
+    span = high - low
     sx, sy = .96/span[0], .87/span[1]
     sz = min(1.13, (sx+sy)/2) if venue.startswith(STALLS) else 1
     dx, dy = front
@@ -69,14 +72,11 @@ def project_masks(venue, mesh, front, basis, tile):
                 display[row, col, :3] = pigments[role] * diffuse
                 display[row, col, 3] = 255
             detail = detail_at(venue, role, pt, normal)
-            # The open-book canopy folds near x=49 in the 100-unit model.
-            binding = venue.startswith('bookstore') and abs(pt.x + .01) < .034
+            disc = venue.startswith('record-shop') and detail
             masks[row, col] = (255*detail,
                                255*(role == 'glass' and not venue.startswith(STALLS)),
-                               255*(role == 'trim' and venue.startswith(('record-shop', 'bookstore'))
-                                    and detail and not binding),
-                               255*((role == 'ink' or binding) and venue.startswith(('record-shop', 'bookstore'))
-                                    and detail))
+                               255*(role == 'trim' and disc),
+                               255*(role == 'ink' and disc))
     return [Image.fromarray(mask).resize((tile,tile), Image.Resampling.BOX)
             for mask in masks.transpose(2, 0, 1)] + [Image.fromarray(display).resize((tile,tile), Image.Resampling.BOX)]
 
