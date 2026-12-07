@@ -1,5 +1,5 @@
 import {residentWalks,drawResident} from './residents.js?v=2';
-import {studyCue,studyStar,drawStudyCue} from './star-cues.js';
+import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=2';
 import {ornaments} from './tree-trimmings.js?v=2';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
@@ -10,7 +10,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=19';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=20';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');

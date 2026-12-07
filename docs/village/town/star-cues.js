@@ -66,7 +66,10 @@ function votives(ctx,t){
   }
   const lift=ease(t/1.65);
   glow(ctx,0,-lift*37,9,16,.62*lift);
-  glint(ctx,0,-lift*37,1+9*lift,3+14*lift);
+  // A single long glint where the votives meet, ahead of the village-wide bloom.
+  const peak=ease((t-.78)/.15)*(1-ease((t-1.06)/.46));
+  glow(ctx,0,-lift*37,36,33,.72*peak);
+  glint(ctx,0,-lift*37,1+9*lift+20*peak,3+14*lift+25*peak);
 }
 
 const cues=new Map([['beacon',beacon],['aureole',aureole],['votives',votives]]);

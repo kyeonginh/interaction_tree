@@ -13,6 +13,9 @@ def check(url):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
+        title = 'Give & Groove - interaction wall'
+        expect(page).to_have_title(title)
+        expect(page.get_by_role('heading', level=1)).to_have_text(title)
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
         for control, value in [('guests', 400), ('sales', 295), ('gifts', 123)]:
             page.locator('#'+control).fill(str(value))
@@ -151,8 +154,11 @@ def check(url):
               return lamps;
             }""")
 
-        seek_frame(16.4)
+        seek_frame(15.7)
+        shaded = lit_pixels()
+        seek_frame(17.2)
         village = lit_pixels()
+        assert shaded < village*.30, 'The town should dim before the star and brighten after it'
         assert village > 500, "The wide finale should show the lit town"
         for seconds in (15.8,22.6,23,24.5,26.5):
             seek_frame(seconds)

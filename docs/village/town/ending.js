@@ -9,7 +9,10 @@ export function endingShot(ms, town, reduced, route) {
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
   const burst=part(ms,15700,16400);
-  const bloom=smooth(part(ms,15700,17500));
+  // Leave the rising candles exposed against the shaded town before the lights return.
+  const shade=(reduced?.22:.66)*smooth(part(ms,14200,15680))*
+    (1-smooth(part(ms,16680,reduced?17600:17020)));
+  const bloom=smooth(part(ms,16680,reduced?17700:17140));
   const flight=part(ms,17500,21800);
   const credits=part(ms,21800,37800);
   const [sx,top]=town.star;
@@ -26,7 +29,7 @@ export function endingShot(ms, town, reduced, route) {
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
-  return {laneFade,seconds:ms/1000,thread,lines,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  return {laneFade,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -168,6 +171,14 @@ export function drawRisingStar(ctx, shot, rays=true) {
 }
 
 export function drawVillageGlow(ctx,shot,town) {
+  if(shot.shade>0){
+    ctx.save();
+    ctx.resetTransform();
+    ctx.globalAlpha=shot.shade;
+    ctx.fillStyle='#0e0c10';
+    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    ctx.restore();
+  }
   if (!shot.bloom || shot.flight>=.65) return;
   const [x,y]=town.star;
   const reach=Math.hypot(town.width,town.height)*.70;
