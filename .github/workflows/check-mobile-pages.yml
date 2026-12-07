@@ -18,3 +18,7 @@ jobs:
         run: >
           "$RUNNER_TEMP/village-test/bin/python" design/town-study/check_mobile.py
           "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"
+      - name: Check full-screen projection and credit roll on GitHub Pages
+        run: >
+          "$RUNNER_TEMP/village-test/bin/python" design/town-study/check_projection.py
+          "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"

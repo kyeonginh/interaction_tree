@@ -89,13 +89,13 @@ def check(url):
         page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         assert snapshot(canvas, block) == settled
         before_ending = snapshot(canvas, crown)
-        ending.fill('71')
+        ending.fill('54')
         page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         lit_crown = snapshot(canvas, crown)
         assert lit_crown != before_ending, 'The star should light up at the treetop'
         overhead = [810, 134, 26, 26]
         before_lift = snapshot(canvas, overhead)
-        ending.fill('79')
+        ending.fill('59')
         page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         assert snapshot(canvas, overhead) != before_lift, 'The star should travel above the tree'
         expect(page.locator('#credits')).to_be_hidden()

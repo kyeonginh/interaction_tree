@@ -2,7 +2,7 @@ import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
 import {villageHistory} from './history.js?v=1';
-import {endingShot, frameCamera, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=2';
+import {endingShot, frameCamera, drawSky, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=3';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -129,8 +129,9 @@ function showCredits(progress) {
   const credits = byId('credits');
   credits.hidden = progress <= 0;
   if (credits.hidden) return;
-  credits.style.opacity = clamp(progress*6);
-  credits.style.setProperty('--roll', (motion.matches ? 0 : -105*(1-ease(progress)))+'%');
+  const roll = motion.matches ? .5 : progress;
+  credits.style.setProperty('--roll-top',(100*(1-roll))+'%');
+  credits.style.setProperty('--roll-offset',(-100*roll)+'%');
 }
 function radial(x,y,rx,ry,color) {
   ctx.save(); ctx.translate(x,y); ctx.scale(rx,ry);
@@ -239,6 +240,7 @@ function settledFrames(depth) {
 let filmStorm = 0;
 function paint(t) {
   const film = state.ending > 0;
+  stage.classList.toggle('in-ending',film);
   const progress = endingAt(t)/100;
   const shot = endingShot(progress,town,motion.matches);
   const scene = film ? history.sample(progress/replayEnd) : state;
@@ -295,6 +297,7 @@ function paint(t) {
     }
   }
   drawTree(t,shot.climb,treePower,film);
+  drawSky(ctx,shot,W,H);
   drawRisingStar(ctx,shot);
   ctx.restore();
 }
