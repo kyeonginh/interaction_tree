@@ -777,7 +777,8 @@ if festival_preview:
                 anchors[key] = [round(uv.x, 5), round(1 - uv.y, 5)]
         (town.frames / f"anchors-{population}.json").write_text(json.dumps(anchors))
     before = set(bpy.data.lights)
-    decorate(town, admissions)
+    preview_layers = os.environ.get("TOWN_INTERACTIVE_LAYERS") == "1"
+    decorate(town, [] if preview_layers else admissions)
     festive_sources = [(lamp, lamp.energy) for lamp in bpy.data.lights if lamp not in before]
     festive_bulbs = [
         (
@@ -795,6 +796,11 @@ if festival_preview:
     glare.mix = -0.65
     comp.links.new(falloff.outputs[0], glare.inputs[0])
     comp.links.new(glare.outputs[0], final.inputs[0])
+
+if festival_preview and preview_layers:
+    from interactive_layers import bake
+    bake(town, admissions, windows, festive_bulbs, glow)
+    purchases_to_render = ()
 
 for purchases in purchases_to_render:
     depth, dusk = stages[purchases]
