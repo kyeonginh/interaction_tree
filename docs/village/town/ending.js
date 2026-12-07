@@ -73,7 +73,7 @@ export function drawRisingStar(ctx, shot) {
   const light = smooth(part(shot.climb,.87,1));
   if (!light || shot.flight >= 1) return;
   const {starX:x, starY:y, flight} = shot;
-  const size = 6.4 + 3.4*smooth(part(flight,0,.4));
+  const size = 9.5 + 7*smooth(part(flight,0,.38));
   ctx.save();
   ctx.translate(x,y);
   ctx.globalAlpha = light;
@@ -87,17 +87,25 @@ export function drawRisingStar(ctx, shot) {
     ctx.fillStyle = 'rgba(255,203,120,'+(.76-.5*lag)*tail+')';
     ctx.beginPath(); ctx.arc(dx,dy,1.35-lag*.65,0,Math.PI*2); ctx.fill();
   }
-  const radius = size*3.6;
-  const glow = ctx.createRadialGradient(0,0,0,0,0,radius);
-  glow.addColorStop(0,'#fff5b8'); glow.addColorStop(.25,'#ffd279b8'); glow.addColorStop(1,'#ffad4600');
-  ctx.fillStyle=glow; ctx.fillRect(-radius,-radius,radius*2,radius*2);
-  ctx.rotate(.13*Math.sin(flight*Math.PI));
-  ctx.beginPath();
+  // A narrow glow follows the outline, leaving dark sky between the points.
+  ctx.rotate(.09*Math.sin(flight*Math.PI));
+  const outline = new Path2D();
+  const points = [];
   for (let i=0;i<10;i++) {
-    const angle=i*Math.PI/5-Math.PI/2, r=i%2 ? size*.42 : size;
-    const px=Math.cos(angle)*r, py=Math.sin(angle)*r;
-    if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    const angle=i*Math.PI/5-Math.PI/2, r=i%2 ? size*.36 : size;
+    const point = [Math.cos(angle)*r,Math.sin(angle)*r];
+    points.push(point);
+    if (i===0) outline.moveTo(...point); else outline.lineTo(...point);
   }
-  ctx.closePath(); ctx.fillStyle='#fff3c0'; ctx.fill();
+  outline.closePath();
+  ctx.shadowColor='#ffd27b69'; ctx.shadowBlur=4;
+  ctx.fillStyle='#fff1bd'; ctx.fill(outline);
+  ctx.shadowBlur=0; ctx.shadowColor='transparent';
+  ctx.fillStyle='#edbf65';
+  for (let i=0;i<10;i+=2) {
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(...points[i]); ctx.lineTo(...points[i+1]);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle='#ffdf90'; ctx.lineWidth=.4; ctx.stroke(outline);
   ctx.restore();
 }
