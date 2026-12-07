@@ -9,7 +9,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=18';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=19';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -115,15 +115,28 @@ function refreshControls() {
   }
   purchaseButton.disabled = state.sales >= purchaseLimit;
 
-  for (const key of ['guests','sales','gifts']) {
-    byId('total-'+key).textContent = state[key]+units[key];
+  const {guests, sales, gifts} = state;
+  const snowLine = gifts === 1 ? 'The first donation brought the first snowflake.' :
+    gifts >= 150 ? `${gifts} donations wrapped the village in snow.` :
+    `${gifts} donations brought snow to the village.`;
+  for (const [key, line] of [
+    ['guests', `${guests} ${guests === 1 ? 'guest' : 'guests'} joined us tonight.`],
+    ['sales', `${sales} ${sales === 1 ? 'purchase' : 'purchases'} lit up the streets.`],
+    ['gifts', snowLine]
+  ]) {
+    const row = byId('total-' + key);
+    row.hidden = state[key] === 0;
+    row.textContent = line;
   }
 }
 function showCredits(progress) {
   const credits = byId('credits');
   credits.hidden = progress <= 0;
   if (credits.hidden) return;
-  const roll = motion.matches ? .5 : progress;
+  const greeting = clamp(progress / .055) * (1 - clamp((progress - .18) / .075));
+  credits.style.setProperty('--greeting-opacity', greeting);
+  const roll = motion.matches ? .5 : clamp((progress - .18) / .82);
+  credits.querySelector('.roll').style.opacity = motion.matches ? clamp((progress-.25)/.045) : 1;
   credits.style.setProperty('--roll-top',(100*(1-roll))+'%');
   credits.style.setProperty('--roll-offset',(-100*roll)+'%');
 }

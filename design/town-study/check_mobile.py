@@ -121,7 +121,7 @@ def check(url):
         play.tap()
         seek.fill('33')
         expect(page.locator('#credits')).to_be_visible()
-        expect(page.locator('#totals')).to_contain_text('구매 300건')
+        expect(page.locator('#totals')).to_contain_text('300 purchases lit up the streets.')
         stop.tap()
         expect(timer).to_have_text('0:00')
         expect(page.locator('#credits')).to_be_hidden()

@@ -25,7 +25,7 @@ export function endingShot(ms, town, reduced, route) {
   const zoom=reduced?1.22:1.22+.52*track+.58*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
-  const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow,ascent);
+  const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
   return {laneFade,seconds:ms/1000,thread,lines,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
@@ -36,37 +36,50 @@ export function frameCamera(ctx,shot,w,h) {
   ctx.setTransform(zoom,0,0,zoom,dx,shot.flight?dy:Math.min(0,dy));
 }
 
-// Fixed winter constellations frame the meteor and leave the credit column clear.
+// A seeded sky stays still while the camera follows the meteor.
 function paintWinterStars(ctx,w){
-  ctx.save();
-  for(let i=1;i<=100;i++){
-    const x=w*((i*.61803399+.11)%1);
-    const y=80+780*((i*.41421356+.09*Math.sin(i*2.7)+1)%1);
-    ctx.fillStyle=i%5?'#cfbfab66':'#eddfc4a8';
-    ctx.beginPath();ctx.arc(x,y,i%5?.7:1.05,0,Math.PI*2);ctx.fill();
+  let seed=1125;
+  function random(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
   }
+  function speck(x,y,r,alpha){
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle='#f7dfbd';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  function bandX(y){
+    return w*.62+(y-285)*.49+53*Math.sin((y-285)/200);
+  }
+  ctx.save();
+  // Broken clouds of warm stardust spread away from the final meteor track.
+  for(let i=0;i<150;i++){
+    const y=random()*1024, x=bandX(y)+(random()+random()-1)*76;
+    const r=14+random()*48;
+    const dust=ctx.createRadialGradient(x,y,0,x,y,r);
+    dust.addColorStop(0,'rgba(197,158,121,.046)');dust.addColorStop(1,'rgba(197,158,121,0)');
+    ctx.fillStyle=dust;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  for(let i=0;i<2600;i++){
+    const y=random()*1090;
+    const x=i%4 ? bandX(y)+(random()+random()+random()-1.5)*(38+76*random()) : random()*w;
+    speck(x,y,.25+random()**3*1.1,.14+random()*.49);
+  }
+  ctx.restore();
+}
+function paintReindeer(ctx,w){
   const reindeer=[
     [-77,11],[-55,15],[-24,9],[4,13],[22,-13],[37,-24],[54,-19],
     [30,-40],[15,-45],[7,-59],[24,-54],[40,-44],[48,-57],
     [3,37],[24,51],[41,45],[-39,35],[-63,43],[-78,65],[-53,68],
     [-19,49],[-12,62]
   ];
-  constellation(ctx,w*.765,428,reindeer,[[0,1,2,3,4,5,6],[5,7,8,9],[8,10],[7,11,12],
+  constellation(ctx,w*.695,348,reindeer,[[0,1,2,3,4,5,6],[5,7,8,9],[8,10],[7,11,12],
     [3,13,14,15],[1,16,17,18],[16,19],[13,20,21]],[1,3,5,9,14,18]);
-  // Upturned runners and a high seat give the sleigh a readable silhouette.
-  constellation(ctx,w*.42,430,
-    [[-64,-27],[-49,-24],[-40,-3],[-10,0],[19,-6],[34,-20],[42,-15],
-     [30,3],[12,12],[-38,15],[-51,5],[-32,27],[16,23],[38,17],[49,5],[4,11],[9,24]],
-    [[0,1,2,3,4,5,6,7,8,9,10,0],[9,11],[15,16], [11,12,13,14]], [0,3,5,11,14]);
-  constellation(ctx,w*.835,670,
-    [[-9,-28],[-1,-38],[8,-28],[19,-16],[23,8],[34,23],[8,20],[-21,23],
-     [-36,29],[-25,10],[-22,-10],[0,30],[-6,20]],
-    [[0,1,2,0,10,9,8,7,6,5,4,3,2],[12,11,6]], [1,4,8,11]);
-  ctx.restore();
 }
 function constellation(ctx,x,y,stars,chains,bright){
   ctx.save();ctx.translate(x,y);
-  ctx.strokeStyle='#c9aa807f';ctx.lineWidth=.95;
+  ctx.strokeStyle='#cfad7d75';ctx.lineWidth=.8;
   for(const chain of chains){
     ctx.beginPath();ctx.moveTo(...stars[chain[0]]);
     for(const id of chain.slice(1))ctx.lineTo(...stars[id]);
@@ -106,14 +119,21 @@ export function drawSky(ctx, shot, w, h) {
   ctx.save();
   if (shot.reduced) {
     ctx.globalAlpha=smooth(part(shot.flight,.45,1));
-    ctx.drawImage(sky,0,160,w,780,0,0,w,h);
+    ctx.scale(1,h/780);ctx.translate(0,-160);
+    ctx.drawImage(sky,0,0);
   } else {
     // Let the roofs and lamps recede into the horizon. The rising star is
     // drawn afterwards and retains its full contrast against the dusk.
-    ctx.globalAlpha=.78*smooth(part(shot.flight,.025,.62));
+    ctx.globalAlpha=.55*smooth(part(shot.flight,.025,.62));
     ctx.fillStyle='#2a2429'; ctx.fillRect(0,0,w,h);
     ctx.globalAlpha=smooth(part(shot.flight,0,.2));
-    ctx.drawImage(sky,0,-1024);
+    ctx.translate(0,-1024);ctx.drawImage(sky,0,0);
+  }
+  // The figure appears a beat after the meteor fades, then dissolves before the roll.
+  const reveal=smooth(part(shot.seconds,21.5,22.7))*(1-smooth(part(shot.seconds,24.8,26.6)));
+  if(reveal>0){
+    ctx.globalAlpha=reveal;
+    paintReindeer(ctx,w);
   }
   ctx.restore();
 }

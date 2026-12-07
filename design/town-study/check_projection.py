@@ -146,7 +146,7 @@ def check(url):
             }'''), 'Snow must clear before the meteor rises'
         seek_frame(27.4)
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
-        for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):
+        for label in ('400 guests joined us tonight.', '295 purchases lit up the streets.', '123 donations brought snow to the village.'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
         for seconds in (21.9, 30.7, 34.7, 38):

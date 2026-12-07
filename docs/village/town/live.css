@@ -10,9 +10,10 @@ h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{ba
 #credits{position:absolute;inset:0;overflow:hidden;pointer-events:none;text-align:center;color:#fff3de;container-type:inline-size}
 #stage.expanded #credits{width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
 #credits .roll{position:absolute;inset-inline:0;top:var(--roll-top);transform:translateY(var(--roll-offset))}
-#credits strong{display:block;font-size:clamp(21px,4.7cqw,96px);font-weight:650;letter-spacing:-.055em;line-height:1.3;margin:0 0 .85em}
-#totals{display:grid;gap:.68em;font-size:clamp(14px,2.25cqw,48px);line-height:1.4;font-variant-numeric:tabular-nums;color:#ddcfc0}
-#totals b{margin-inline-start:.3em;font-weight:650;color:#ffdfaa}
+#credits .greeting{position:absolute;top:48%;left:0;width:100%;transform:translateY(-50%);opacity:var(--greeting-opacity);font:normal clamp(21px,4.9cqw,98px)/1.12 Georgia,serif;letter-spacing:-.025em}
+#totals{display:grid;gap:.72em;font-size:clamp(12px,2.1cqw,44px);line-height:1.4;font-variant-numeric:tabular-nums;color:#e5d9c7}
+#credits .roll p{margin:1.65em 0 .4em;font:normal clamp(15px,2.8cqw,56px)/1.22 Georgia,serif;color:#fff1d8}
+#credits .roll i{font:italic clamp(14px,2.2cqw,44px)/1.3 Georgia,serif;color:#d7b47b}
 [hidden],#loading[hidden],#credits[hidden]{display:none}
 .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,44px);padding:22px 0;border-bottom:1px solid #3c4751}
 label{font-weight:650}output{font-size:.84rem;color:#ffd792;font-variant-numeric:tabular-nums}
