@@ -1,0 +1,20 @@
+name: Check published village on mobile
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install browser test driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/village-test"
+          "$RUNNER_TEMP/village-test/bin/pip" install playwright==1.56.0
+      - name: Check touch controls and tree ending on GitHub Pages
+        run: >
+          "$RUNNER_TEMP/village-test/bin/python" design/town-study/check_mobile.py
+          "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"

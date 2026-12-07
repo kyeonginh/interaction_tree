@@ -1,3 +1,4 @@
+import {streetLights, buildingLights} from './festival.js?v=1';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -14,7 +15,9 @@ let town, images, sorted, selected = -1, arrivals = [], routes = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
 let lastWeather = false, dirty = true;
-let visibleStreet;
+let visibleStreet, drawStreetLights;
+const purchaseButton = document.querySelector('[data-increment="sales"]');
+const purchaseLimit = Number(byId('sales').max);
 let endingFrom = 0, endingStart = -Infinity, endingDuration = 1;
 
 function streetMask() {
@@ -52,7 +55,6 @@ function roadNetwork() {
   const branches = new Set();
   for (const lamp of town.lamps) {
     let r = nodes.get(String(lamp.road));
-    lamp.level = r?.level ?? 100;
     while (r?.parent && !branches.has(r)) {
       branches.add(r); r = r.parent;
     }
@@ -60,7 +62,6 @@ function roadNetwork() {
   const max = Math.max(...Array.from(branches, r => r.level));
   routes = Array.from(branches, r => ({from:r.p, to:r.parent.p, start:(max-r.level)/(max+1), span:1/(max+1)}));
   routes.push({from:root.p,to:town.tree,start:max/(max+1),span:1/(max+1)});
-  town.lamps.sort((a,b) => a.level-b.level || a.base[0]-b.base[0]);
 }
 function distance(a,b) { return Math.hypot(a[0]-b[0], a[1]-b[1]); }
 
@@ -99,7 +100,7 @@ function change(key, value) {
 }
 function refreshControls() {
   for (const input of controls) {
-    if (input.id === "sales" || input.id === "gifts") {
+    if (input.id === "gifts") {
       input.max = Math.max(Number(input.max), state[input.id]);
     }
     input.value = state[input.id];
@@ -107,6 +108,8 @@ function refreshControls() {
     byId(input.id+'-value').textContent = label;
     input.setAttribute('aria-valuetext', label);
   }
+  purchaseButton.disabled = state.sales >= purchaseLimit;
+  byId('play-ending').textContent = state.ending === 100 ? '구매 장면으로' : '트리 엔딩 보기';
   byId('totals').textContent = '입장 '+state.guests+'명　·　구매 '+state.sales+'건　·　기부 '+state.gifts+'회';
 }
 function showCredits(ending) {
@@ -124,19 +127,7 @@ function radial(x,y,rx,ry,color) {
 function dot(x,y,r,color) {
   ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
 }
-function drawLanes(sales, finale) {
-  const lamps=town.lamps;
-  for (let i=0; i<lamps.length; i++) {
-    const amount = Math.max(clamp(sales/120*lamps.length-i), clamp(finale*1.65-i/lamps.length*.65));
-    if (!amount) continue;
-    const {base:[x,y],bulb} = lamps[i];
-    ctx.globalAlpha = amount;
-    radial(x,y,45,21,[[0,'#ffcf8c59'],[.44,'#f6bc7238'],[1,'#ffbc6400']]);
-    radial(x,y,26,12,[[0,'#ffce74ba'],[.37,'#f8ae657a'],[1,'#ff933300']]);
-    radial(...bulb,7,7,[[0,'#ffedb4'],[.23,'#ffc574c9'],[1,'#ffac4800']]);
-    dot(...bulb,1.65,'#fff2bb');
-  }
-  ctx.globalAlpha = 1;
+function drawEndingRoutes(finale) {
   if (!finale) return;
   const wave=clamp(finale/.77);
   ctx.lineCap='round';
@@ -211,7 +202,9 @@ function paint(t) {
   showCredits(100*finale);
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
-  drawLanes(salesAt(t),finale);
+  const sales = Math.max(salesAt(t), purchaseLimit * ease(finale/.77));
+  drawStreetLights(ctx, sales);
+  drawEndingRoutes(finale);
   ctx.restore();
   const tile=town.tile;
   for(const b of sorted) {
@@ -225,6 +218,7 @@ function paint(t) {
     const params=[(b.index%town.columns)*tile,Math.floor(b.index/town.columns)*tile,tile,tile,x-tile/2,y-67-drop,tile,tile];
     ctx.drawImage(images.buildings,...params);
     if(snow){ctx.globalAlpha=snow;ctx.drawImage(images['buildings-snow'],...params);ctx.globalAlpha=1;}
+    buildingLights(ctx,images['building-glow'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
@@ -304,27 +298,33 @@ byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{dirty=true;schedule();});
 byId('reset').onclick=()=>{
-  byId("sales").max = 120; byId("gifts").max = 150;
+  byId("gifts").max = 150;
   Object.assign(state,{guests:0,sales:0,gifts:0,ending:0});
   endingFrom=lightFrom=0;endingStart=lightStart=burstStart=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
+byId('play-ending').onclick = () => change('ending', state.ending === 100 ? 0 : 100);
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
 for(const button of document.querySelectorAll('[data-increment]')) {
   const key = button.dataset.increment;
   button.onclick = () => change(key, state[key]+1);
 }
 async function start(){
-  const [data, entries]=await Promise.all([
-    fetch('layers/scene.json'+version).then(r=>{if(!r.ok)throw Error();return r.json();}),
-    Promise.all(['ground','ground-snow','buildings','buildings-snow','tree-glow'].map(async name=>{
+  const loadJSON = name => fetch('layers/'+name+'.json'+version).then(response => {
+    if (!response.ok) throw Error(name);
+    return response.json();
+  });
+  const [data, festival, entries]=await Promise.all([
+    loadJSON('scene'), loadJSON('festival'),
+    Promise.all(['ground','ground-snow','buildings','buildings-snow','building-glow','tree-glow'].map(async name=>{
       const img=new Image();img.src='layers/'+name+'.webp'+version;await img.decode();return [name,img];
     }))
   ]);
   images=Object.fromEntries(entries);town=data;
-  sorted=town.buildings.map((b,index)=>({...b,index})).sort((a,b)=>b.depth-a.depth);
+  sorted=town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})).sort((a,b)=>b.depth-a.depth);
   const params=new URLSearchParams(location.search);
   selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
   if(selected>=0)state.guests=Math.max(state.guests,selected+1);
+  drawStreetLights=streetLights(town,festival);
   visibleStreet=streetMask(); roadNetwork(); refreshControls(); byId('loading').hidden=true; schedule();
 }
 start().catch(()=>{byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';});

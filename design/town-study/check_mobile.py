@@ -1,0 +1,75 @@
+"""Exercise the published simulator in a touch-enabled phone viewport."""
+import argparse
+import shutil
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def snapshot(canvas, area):
+    return canvas.evaluate("""(canvas, [x, y, width, height]) => {
+      const image = document.createElement('canvas');
+      image.width = width;
+      image.height = height;
+      image.getContext('2d').drawImage(canvas, x, y, width, height, 0, 0, width, height);
+      return image.toDataURL();
+    }""", area)
+
+
+def check(url):
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(
+            executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+        page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True,
+                                is_mobile=True, device_scale_factor=2, reduced_motion='reduce')
+        errors = []
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        response = page.goto(url)
+        assert response and response.ok
+        expect(page.locator('#loading')).to_be_hidden(timeout=30000)
+        canvas = page.locator('#town')
+        page.locator('#guests').fill('400')
+        sales = page.locator('#sales')
+        add = page.get_by_role('button', name='구매 +1건')
+        expect(sales).to_have_attribute('max', '400')
+        block = [640, 470, 340, 200]
+        crown = [795, 260, 36, 40]
+        before = snapshot(canvas, block)
+        add.tap()
+        expect(page.locator('#sales-value')).to_have_text('1건')
+        expect(sales).to_have_value('1')
+        page.wait_for_timeout(100)
+        assert snapshot(canvas, block) != before, 'First purchase should light the plaza block'
+        sales.fill('399')
+        add.tap()
+        expect(sales).to_have_value('400')
+        expect(add).to_be_disabled()
+        sales.fill('200')
+        expect(add).to_be_enabled()
+        # Tap the physical right end of the range using phone coordinates.
+        bounds = sales.bounding_box()
+        page.touchscreen.tap(bounds['x'] + bounds['width'] - 1, bounds['y'] + bounds['height']/2)
+        expect(sales).to_have_value('400')
+        page.wait_for_timeout(100)
+        before_ending = snapshot(canvas, crown)
+        page.get_by_role('button', name='트리 엔딩 보기').tap()
+        expect(page.locator('#credits')).to_be_visible()
+        expect(page.locator('#totals')).to_contain_text('구매 400건')
+        assert snapshot(canvas, crown) != before_ending, 'The tree star should light up'
+        page.get_by_role('button', name='구매 장면으로').tap()
+        expect(page.locator('#credits')).to_be_hidden()
+        expect(sales).to_have_value('400')
+        page.get_by_role('button', name='기부 +1회').tap()
+        expect(page.locator('#gifts-value')).to_have_text('1회')
+        page.locator('#reset').tap()
+        expect(sales).to_have_value('0')
+        expect(sales).to_have_attribute('max', '400')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert not errors, errors
+        print(f'Passed mobile purchases, slider, tree ending and reset at {page.url}')
+        browser.close()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('url')
+    check(parser.parse_args().url)
