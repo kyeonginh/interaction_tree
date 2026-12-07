@@ -79,7 +79,7 @@ def walnut_paving(ground, layout, pavement):
     along = (u + .005*np.sin(v*8))/width + .5*(row % 2) + .12*np.sin(row*51)
     seam = np.minimum(abs(across - np.rint(across))*height, abs(along - np.rint(along))*width)
     shade = (np.asarray(ground.convert('RGB')).mean(axis=2) - 85)*.54
-    shade += 5*np.sin(np.floor(along)*132 + row*173) - 17*np.clip(1-seam/.025, 0, 1)
+    shade += 5*np.sin(np.floor(along)*132 + row*173) - 23*np.clip(1-seam/.030, 0, 1)
     rgb = [86, 68, 55] + shade[:, :, None] * np.array([1, .81, .69])
     stone = Image.fromarray(np.clip(rgb, 0, 255).astype('uint8'))
     stone.putalpha(Image.fromarray(alpha))
