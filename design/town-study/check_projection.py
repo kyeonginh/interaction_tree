@@ -28,8 +28,29 @@ def check(url):
         expect(play).to_be_enabled()
         expect(page.locator('#ending-time')).to_have_text('0:12')
         expect(page.locator('#street-camera')).to_be_visible(timeout=20000)
+        # Keep the light and camera route inside the actual street footprint.
+        geometry = page.evaluate("""async () => {
+          const town = await (await fetch('layers/scene.json')).json();
+          const {endingRoute} = await import('./ending-route.js');
+          const route = endingRoute(town);
+          const streets = town.endingRoads.map(pair => pair.map(route.world));
+          function deviation([x,z], [[a,b],[c,d]]) {
+            const t = Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2)));
+            return Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
+          }
+          let worst = 0;
+          for (let i=0;i<=500;i++) {
+            const p = route.at(route.total*i/500);
+            worst = Math.max(worst,Math.min(...streets.map(edge=>deviation(p,edge))));
+          }
+          const end = route.map(route.at(route.total));
+          return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1])];
+        }""")
+        assert geometry[0] <= .38 and geometry[1] < .01, geometry
+        assert not page.evaluate(r"""performance.getEntriesByType('resource').some(
+            e=>/lane\/(duffle|longpuffer)\.glb/.test(e.name))""")
         seek.press('End')
-        expect(page.locator('#ending-time')).to_have_text('0:42')
+        expect(page.locator('#ending-time')).to_have_text('0:38')
         seek.press('Home')
         expect(page.locator('#ending-time')).to_have_text('0:00')
         play.click()
@@ -43,11 +64,7 @@ def check(url):
         pause.click()
         seek.fill('29.4')
         expect(page.locator('#street-camera')).to_be_hidden()
-        def star_frame(style):
-            page.select_option('#star-style',style)
-            page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-            return page.locator('#town').evaluate("c=>c.toDataURL()")
-        assert star_frame('meteor') != star_frame('pixel')
+        assert not page.locator('#star-style').count()
         expect(page.locator('#ending-time')).to_have_text('0:29')
         page.locator('#stop-ending').click()
 
@@ -63,10 +80,10 @@ def check(url):
               return lamps;
             }""")
 
-        page.clock.fast_forward(25500)
+        page.clock.fast_forward(22100)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
-        page.clock.fast_forward(5700)
+        page.clock.fast_forward(5300)
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
         for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):
             expect(page.locator('#totals')).to_contain_text(label)

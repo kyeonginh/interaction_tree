@@ -1,10 +1,11 @@
+import {endingRoute} from './ending-route.js';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
 import {streetLights, buildingLights} from './festival.js?v=3';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {endingRoads} from './ending-roads.js?v=3';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=11';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=12';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -27,13 +28,12 @@ const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
 const seek=byId('ending-seek');
-const starStyle=byId('star-style');
-if(new URLSearchParams(location.search).get('star')==='pixel') starStyle.value='pixel';
+let route;
 let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=1').then(m=>m.createLane(town)).then(view=>{
+  import('./lane/street.js?v=2').then(m=>m.createLane(town,route)).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -240,9 +240,9 @@ function paint(t) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   playerControls(ms);
   stage.classList.toggle('in-ending',film);
-  const shot=endingShot(ms,town,motion.matches);
+  const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
-  filmSnow=depth*(1-clamp(shot.flight/.25));
+  filmSnow=Math.max(depth,.30*shot.laneFade)*(1-clamp(shot.flight/.25))*(lane?1-shot.laneFade:1);
   if(lane){
     lane.canvas.hidden=shot.laneFade===0;
     if(shot.laneFade>0){
@@ -280,10 +280,10 @@ function paint(t) {
   ctx.stroke();
   drawStreetLights(ctx, sales);
   if(shot.thread && shot.climb<1){
-    // Same west approach as the ground shot, aligned with the calibrated road basis.
-    const [o,ex]=town.roads.map(r=>r.p);
-    const at=u=>[o[0]+u*(ex[0]-o[0]),o[1]+u*(ex[1]-o[1])];
-    ctx.beginPath();ctx.moveTo(...at(-7.45));ctx.lineTo(...at(-7.45+7.65*shot.thread));
+    const distance=route.total*shot.thread;
+    ctx.beginPath();ctx.moveTo(...route.map(route.at(0)));
+    for(let d=.18;d<distance;d+=.18)ctx.lineTo(...route.map(route.at(d)));
+    ctx.lineTo(...route.map(route.at(distance)));
     ctx.strokeStyle='#f5d194';ctx.lineWidth=1.3;ctx.stroke();
   }
   streets.draw(ctx,shot);
@@ -318,7 +318,7 @@ function paint(t) {
   drawClimb(ctx,shot,town);
   drawVillageGlow(ctx,shot,town);
   drawSky(ctx,shot,W,H);
-  drawRisingStar(ctx,shot,starStyle.value);
+  drawRisingStar(ctx,shot);
   ctx.restore();
 
 }
@@ -482,7 +482,6 @@ seek.onkeydown=e=>{
   else return;
   e.preventDefault();seekTo(target);
 };
-starStyle.onchange=()=>{dirty=true;schedule();};
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
 for(const button of document.querySelectorAll('[data-increment]')) {
   const key = button.dataset.increment;
@@ -532,6 +531,7 @@ async function start(){
     state.guests=selected+1;
     history.record('guests',state.guests);
   }
+  route=endingRoute(town);
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
   visibleStreet=streetMask(); streets=endingRoads(town);

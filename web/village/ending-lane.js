@@ -1,4 +1,4 @@
-// A single ground-level take along the actual west approach to the plaza.
+// Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -17,12 +17,8 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-function worldPoint(p,town) {
-  const [o,ex]=town.roads.map(r=>r.p);
-  const x=(p[0]-o[0])/(ex[0]-o[0]), z=(p[1]-o[1])/(ex[1]-o[1]);
-  return [(x+z)/2,(x-z)/2];
-}
-export async function createLane(town) {
+export async function createLane(town,route) {
+  const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
   renderer.domElement.id='street-camera';renderer.domElement.setAttribute('aria-hidden','true');
@@ -50,7 +46,7 @@ export async function createLane(town) {
       return lights;
     }
   }
-  const [tx,tz]=worldPoint(town.tree,town);
+  const [tx,tz]=world(town.tree);
   const treeLights=fir(tx,tz,3.9,true);
   for(let i=0;i<45;i++) fir(11+(i%4)*1.5, -19+i*.89,1.4+(i*7%13)*.11);
   const yard=mat(0x766458);
@@ -66,8 +62,8 @@ export async function createLane(town) {
   paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(1.4,1.4);paving.anisotropy=4;
   const paver=new T.MeshStandardMaterial({map:paving,roughness:1});
   for(const [a,b] of town.endingRoads){
-    const [x,z]=worldPoint(a,town),[ex,ez]=worldPoint(b,town);
-    if(Math.min(x,ex)>12 || Math.max(x,ex)<-12 || Math.min(Math.abs(z),Math.abs(ez))>9) continue;
+    const [x,z]=world(a),[ex,ez]=world(b);
+    if(Math.min(x,ex)>12 || Math.max(x,ex)<route.at(0)[0]-2 || Math.min(Math.abs(z),Math.abs(ez))>9) continue;
     const length=Math.hypot(ex-x,ez-z);
     const polygon=new T.PlaneGeometry(length+.02,.76);
     const uv=polygon.attributes.uv;
@@ -84,8 +80,8 @@ export async function createLane(town) {
   const poolMat=new T.MeshBasicMaterial({map:halo,transparent:true,opacity:.50,depthWrite:false,blending:T.AdditiveBlending});
   const lampMetal=mat(0x3b3730), lamps=[];
   for(const l of town.lamps){
-    const [x,z]=worldPoint(l.base,town);
-    if(x<-10||x>9||Math.abs(z)>7)continue;
+    const [x,z]=world(l.base);
+    if(x<route.at(0)[0]-2||x>9||Math.abs(z)>7)continue;
     const pole=mesh(scene,cube,lampMetal,x,.29,z);pole.scale.set(.021,.58,.021);
     const glass=mesh(scene,new T.CylinderGeometry(.037,.027,.073,6),mat(0xe2b27a),x,.61,z);
     mesh(scene,new T.ConeGeometry(.058,.047,6),lampMetal,x,.667,z);
@@ -93,13 +89,6 @@ export async function createLane(town) {
     const pool=mesh(scene,new T.PlaneGeometry(1.15,1.15),poolMat,x,.008,z);
     pool.rotation.x=-Math.PI/2;lamps.push({aura,pool,glass,step:l.step??1});
   }
-  // Small pools of window light and contact shadows keep figures on the paving.
-  const shadeMap=texture(64,(c,n)=>{
-    const g=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
-    g.addColorStop(0,'#181015de');g.addColorStop(.45,'#21151aac');g.addColorStop(1,'#21151a00');
-    c.fillStyle=g;c.fillRect(0,0,n,n);
-  });
-  const shadow=new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false});
   const patch=new T.PlaneGeometry(1,1);
   function groundPatch(parent,x,z,w,d,material){
     const tile=mesh(parent,patch,material,x,.014,z);
@@ -110,11 +99,11 @@ export async function createLane(town) {
     if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(g=>g.scene));
     return cache.get(url);
   }
-  const buildings=[], people=[];
+  const buildings=[];
   const jobs=[];
   for(const [index,b] of town.buildings.entries()){
-    const [x,z,dx,dz]=b.frontage??[...worldPoint(b.p,town),0,1];
-    if(x<-10 || x>7 || Math.abs(z)>5) continue;
+    const [x,z,dx,dz]=b.frontage??[...world(b.p),0,1];
+    if(x<route.at(0)[0]-2 || x>7 || Math.abs(z)>9) continue;
     jobs.push(model('../assets/venues/models/'+b.venue+'.glb').then(original=>{
       const obj=original.clone(true), finishes=[], [roof,wall]=colorways[b.colorway]??colorways.coral;
       obj.traverse(child=>{
@@ -140,16 +129,37 @@ export async function createLane(town) {
       buildings.push({obj,lights,index,step:b.lightStep??1,finishes});
     }));
   }
-  for(const [file,x,z,yaw] of [['duffle',-6.45,-.32,-1.2],['longpuffer',-5.15,.32,2.2]]){
-    jobs.push(model('lane/'+file+'.glb').then(original=>{
-      const obj=original.clone(true);obj.scale.setScalar(.33);obj.rotation.y=yaw;
-      obj.position.set(x,.015,z);scene.add(obj);
-      const contact=groundPatch(scene,x,z,.23,.17,shadow);
-      people.push({obj,contact});
-    }));
+  // Sample the shared centreline once. A moving head leaves a softer trail behind.
+  const steps=Math.ceil(route.total/.055), ribbon=[], faces=[];
+  for(let i=0;i<=steps;i++){
+    const d=route.total*i/steps, [x,z]=route.at(d);
+    const a=route.at(d-.03), b=route.at(d+.03), norm=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const dx=(b[1]-a[1])*.008/norm, dz=(a[0]-b[0])*.008/norm;
+    ribbon.push(x-dx,.014,z-dz,x+dx,.014,z+dz);
+    if(i)faces.push(2*i-2,2*i-1,2*i,2*i,2*i-1,2*i+1);
   }
-  const line=mesh(scene,cube,glow(0xf8cc85),0,.012,0);
-  const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.16);scene.add(tip);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));geometry.setIndex(faces);
+  const trail=glow(0xe0a86d);trail.side=T.DoubleSide;
+  mesh(scene,geometry,trail,0,0,0);
+  const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.20);scene.add(tip);
+  const pool=groundPatch(scene,0,0,.52,.52,poolMat);
+
+  // Each flake has a fixed world-space seed; pausing or seeking re-creates the same snowfall.
+  const seeds=Array.from({length:1100},(_,i)=>{
+    const frac=x=>x-Math.floor(x);
+    return [mix(route.at(0)[0]-2,4,frac(i*.61803399)),frac(i*.75487766)*2.7,
+            mix(-3,6,frac(i*.41421356)),.18+.21*frac(i*.32471796)];
+  });
+  const snowGeo=new T.BufferGeometry(), positions=new T.Float32BufferAttribute(seeds.length*3,3);
+  snowGeo.setAttribute('position',positions);
+  const flakeMap=texture(32,(c,n)=>{
+    const gradient=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+    gradient.addColorStop(0,'#fffaf0');gradient.addColorStop(.5,'#fffaf0dc');gradient.addColorStop(1,'#fffaf000');
+    c.fillStyle=gradient;c.fillRect(0,0,n,n);
+  });
+  const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.021,map:flakeMap,opacity:.86,transparent:true,depthWrite:false}));
+  snow.frustumCulled=false;scene.add(snow);
   const snowColor=new T.Color(0xc7c0b3);
   let signature='';
   function draw(shot,state){
@@ -172,15 +182,28 @@ export async function createLane(town) {
         l.glass.material.emissive.setHex(l.aura.visible?0xffd494:0);
       }
       treeLights.children.forEach((b,i)=>b.visible=i<95*snow);
-      for(const {obj,contact} of people) obj.visible=contact.visible=state.sales>=50;
+
     }
-    const progress=shot.reduced?.48:shot.laneTravel;
-    const eye=mix(-8.35,-7.04,progress);
-    camera.position.set(eye,.43,.09);camera.lookAt(eye+4.6,.76,-.10);
-    const start=-7.45,end=mix(start,.2,shot.thread);
-    line.visible=tip.visible=shot.thread>.0001;
-    line.position.x=(start+end)/2;line.scale.set(Math.max(.001,end-start),.004,.012);
-    tip.position.set(end,.025,0);
+    const d=route.total*shot.thread;
+    geometry.setDrawRange(0,Math.floor(steps*shot.thread)*6);
+    const [x,z]=route.at(d);
+    tip.visible=pool.visible=shot.thread>.001;
+    tip.position.set(x,.028,z);pool.position.set(x,.012,z);
+
+    // Eye and target both move by arc length along the pavement. Looking a little
+    // ahead steers into each junction without orbiting buildings or cutting a corner.
+    const eyeDistance=shot.reduced?route.total*.50:d-1.55;
+    const eye=route.at(eyeDistance), target=route.at(shot.reduced?eyeDistance+2:d+.55);
+    camera.position.set(eye[0],.52,eye[1]);
+    camera.lookAt(target[0],.20,target[1]);
+    const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
+    snowGeo.setDrawRange(0,flakes);
+    for(let i=0;i<flakes;i++){
+      const [sx,sy,sz,velocity]=seeds[i],t=shot.seconds;
+      const drop=sy-velocity*t;
+      positions.setXYZ(i,sx+.095*Math.sin(t*.68+i),drop-2.7*Math.floor(drop/2.7),sz+.065*Math.sin(t*.41+i));
+    }
+    positions.needsUpdate=true;
     renderer.render(scene,camera);
 
   }
