@@ -19,6 +19,11 @@ def pack(source, destination):
             graded = Image.merge('RGBA', (r.point(lambda n: round(.83*n)),
                                           g.point(lambda n: round(.90*n)), b, a))
             graded.save(destination / (name + '.webp'), quality=90, method=6)
+    with Image.open(source / 'pavement.png') as pavement:
+        alpha = pavement.convert('L').point(lambda value: round(value / 17) * 17)
+        receiver = Image.new('LA', alpha.size, (255, 0))
+        receiver.putalpha(alpha)
+        receiver.save(destination / 'pavement.png', optimize=True)
     # Add only the tree lights' contribution over any snow depth.
     x, y = layout['tree']
     _, top = layout['star']

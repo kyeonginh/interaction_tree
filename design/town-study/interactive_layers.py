@@ -61,6 +61,22 @@ def bake(town, admissions, windows, festive_bulbs, glow):
                 posts.append({'base': project(px, py), 'bulb': project(px, py, .45),
                               'road': [round(x), round(y)]})
             obj.data.energy = 0
+    # Capture only paving visible between the static trees, posts and stage.
+    pavement = scene.objects["눈과 포장을 함께 받는 골목 바닥"]
+    pavement.pass_index = 1
+    scene.view_layers[0].use_pass_object_index = True
+    nodes = scene.node_tree.nodes
+    output = next(n for n in nodes if n.type == 'COMPOSITE').inputs['Image']
+    original = output.links[0].from_socket
+    mask = nodes.new('CompositorNodeIDMask')
+    mask.index = 1
+    mask.use_antialiasing = True
+    passes = next(n for n in nodes if n.type == 'R_LAYERS')
+    scene.node_tree.links.new(passes.outputs['IndexOB'], mask.inputs[0])
+    scene.node_tree.links.new(mask.outputs[0], output)
+    render('pavement', 0)
+    scene.node_tree.links.new(original, output)
+    nodes.remove(mask)
     render('ground', 0)
     render('ground-snow', 1)
     # Bake the reflected light on the actual needles, baubles and surrounding ground.
@@ -97,6 +113,9 @@ def bake(town, admissions, windows, festive_bulbs, glow):
         x, y = project(*pos)
         data['buildings'].append(dict(p=[x, y], depth=round(pos.dot(forward), 3),
                                       venue=guest['venue'], colorway=guest['colorway']))
+        if guest['category'] != '겨울 정원':
+            dx, row = town.manifest['modelPlacement']['roadOffsetByQuarterTurn'][guest['quarterTurn']]
+            data['buildings'][-1]['frontage'] = [guest['col'], -guest['row'], dx, -row]
         # Align the foot of each sprite at (48, 67), regardless of its mesh bounds.
         dx = (i % columns + .5)*tile - columns*tile/2 - (x-width/2)
         dy = i//columns*tile + 67 - rows*tile/2 - (y-height/2)

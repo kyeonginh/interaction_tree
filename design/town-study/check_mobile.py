@@ -33,12 +33,18 @@ def check(url):
         expect(sales).to_have_attribute('max', '400')
         block = [640, 470, 340, 200]
         crown = [795, 260, 36, 40]
+        # This walking patch faces a first-purchase storefront in the fixed camera.
+        paving = [702, 584, 5, 5]
+        page.wait_for_function("document.querySelector('#guests-value').textContent === '400명'")
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        unlit_paving = snapshot(canvas, paving)
         before = snapshot(canvas, block)
         add.tap()
         expect(page.locator('#sales-value')).to_have_text('1건')
         expect(sales).to_have_value('1')
         page.wait_for_timeout(100)
         assert snapshot(canvas, block) != before, 'First purchase should light the plaza block'
+        assert snapshot(canvas, paving) != unlit_paving, 'Storefront light must reach the walking surface'
         sales.fill('399')
         add.tap()
         expect(sales).to_have_value('400')
