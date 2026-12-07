@@ -18,7 +18,7 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
+export async function createLane(town,route,planters,bed,maskAtDepth) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
@@ -99,18 +99,26 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
     item.scale.set(piece.w,piece.h,piece.d);
     if(piece.bulb)plazaBulbs.push(item);
   }
-  const stoneVertices=[],stoneColors=[];
-  for(const {points,color} of plazaStones){
-    const c=new T.Color(color);
-    for(const index of [0,2,1,0,3,2]){
-      const [x,z]=points[index];stoneVertices.push(x,.003,z);stoneColors.push(c.r,c.g,c.b);
+  // Batch faces by snow coverage; stone sides remain darker than their caps.
+  const surfaces=new Map();
+  for(const face of [...bed.floor,...bed.stones.flatMap(stone=>stone.faces)]){
+    if(!surfaces.has(face.snow))surfaces.set(face.snow,{positions:[],colors:[]});
+    const {positions,colors}=surfaces.get(face.snow),color=new T.Color(face.color);
+    for(let i=1;i<face.points.length-1;i++){
+      for(const vertex of [face.points[0],face.points[i+1],face.points[i]]){
+        positions.push(...vertex);colors.push(color.r,color.g,color.b);
+      }
     }
   }
-  const inlay=new T.BufferGeometry();
-  inlay.setAttribute('position',new T.Float32BufferAttribute(stoneVertices,3));
-  inlay.setAttribute('color',new T.Float32BufferAttribute(stoneColors,3));inlay.computeVertexNormals();
-  const stoneMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
-  snowSurface(stoneMaterial,.34);mesh(scene,inlay,stoneMaterial,0,0,0);
+  for(const [coverage,{positions,colors}] of surfaces){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    geometry.computeVertexNormals();
+    const material=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
+    if(coverage)snowSurface(material,coverage);
+    mesh(scene,geometry,material,0,0,0);
+  }
   const yard=mat(0x766458);
   snowSurface(yard,.83);
   const base=mesh(scene,new T.PlaneGeometry(85,85),yard,0,-.013,0);base.rotation.x=-Math.PI/2;

@@ -1,6 +1,6 @@
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js';
 import {ornaments} from './tree-trimmings.js?v=2';
-import {plazaPieces,drawPlazaPiece,plazaPaving,drawPaving} from './plaza.js?v=3';
+import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
 import {endingRoute} from './ending-route.js?v=4';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
@@ -33,12 +33,12 @@ const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
 const seek=byId('ending-seek');
-let route,planters,plazaStones;
+let route,planters,bed;
 let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=9').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=10').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -309,7 +309,7 @@ function paint(t) {
   const guestCount = state.guests;
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
-  drawPaving(ctx,plazaStones,route);
+  drawBedFaces(ctx,bed.floor,route,depth);
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
   const count = litOrnaments(state.gifts);
@@ -334,6 +334,10 @@ function paint(t) {
   ctx.restore();
   const tile=town.tile;
   for(const b of sorted) {
+    if(b.kind==='stone'){
+      drawBedFaces(ctx,b.stone.faces,route,depth);
+      continue;
+    }
     if(b.kind==='plaza'){
       drawPlazaPiece(ctx,b.piece,route,depth,sales>0 || shot.burst>0);
       continue;
@@ -591,11 +595,12 @@ async function start(){
     history.record('guests',state.guests);
   }
   route=endingRoute(town);
-  plazaStones=plazaPaving(route.world(town.tree));
+  bed=treeBed(route.world(town.tree));
   planters=plazaPieces(town);
   // Static objects participate in the same back-to-front pass at every occupancy.
   sorted=[
     ...town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})),
+    ...bed.stones.map(stone=>({kind:'stone',stone,depth:-route.map([stone.x,stone.z])[1]})),
     ...planters.map(piece=>({kind:'plaza',piece,depth:-route.map([piece.x,piece.z])[1]})),
     {kind:'tree',depth:-town.tree[1]}
   ].sort((a,b)=>b.depth-a.depth);
