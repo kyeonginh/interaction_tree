@@ -7,20 +7,18 @@ function smooth(p) { return p*p*(3-2*p); }
 export function endingShot(progress, town, reduced) {
   const routes = part(progress, replayEnd, .60);
   const climb = part(progress,.60,.69);
-  const flight = part(progress,.69,.86);
-  const credits = part(progress,.83,.99);
-  const [x, base] = town.tree, top = town.star[1];
-  const lanternX = x+25+Math.sin(flight*Math.PI*1.4)*16;
-  const lanternY = base-16-(base-top+120)*smooth(flight);
-  // Follow the star up, then open the frame back towards the plaza for lift-off.
+  const flight = part(progress,.716,.865);
+  const credits = part(progress,.866,.99);
+  const [x, base] = town.tree, [sx, top] = town.star;
+  const rise = flight*flight*(2-flight);
+  const starX = sx+9*Math.sin(flight*Math.PI)**2;
+  const starY = top-(top+80)*rise;
   const gather = smooth(part(progress,.47,.60));
-  const reframe = smooth(part(progress,.674,.72));
-  const widen = 1-smooth(part(progress,.83,.98));
+  const widen = 1-smooth(part(progress,.86,.985));
   const zoom = reduced ? 1 : 1+widen*(1.25*gather+.48*smooth(climb));
-  const focusY = (base-20+(top-base+20)*smooth(climb))*(1-reframe)+lanternY*reframe;
-  return {routes, climb, flight, credits, zoom,
-    focusX: x+(lanternX-x)*reframe, focusY,
-    lanternX, lanternY, lanternOpacity:smooth(part(progress,.677,.71))*(1-smooth(part(progress,.84,.90)))};
+  // Follow the lift at first, then let the star overtake the camera.
+  const focusY = base-20+(top-base+20)*smooth(climb)-(top-starY)*.66;
+  return {routes, climb, flight, credits, zoom, focusX:x+(starX-x)*climb, focusY, starX, starY};
 }
 
 export function frameCamera(ctx, shot, w, h) {
@@ -30,27 +28,35 @@ export function frameCamera(ctx, shot, w, h) {
   ctx.setTransform(zoom,0,0,zoom,shift(focusX,w),shift(focusY,h));
 }
 
-export function drawLantern(ctx, shot) {
-  if (!shot.lanternOpacity) return;
+export function drawRisingStar(ctx, shot) {
+  const light = smooth(part(shot.climb,.87,1));
+  if (!light || shot.flight >= 1) return;
+  const {starX:x, starY:y, flight} = shot;
+  const size = 6.4 + 3.4*smooth(part(flight,0,.4));
   ctx.save();
-  ctx.translate(shot.lanternX, shot.lanternY);
-  const size = 1+.42*smooth(part(shot.flight,0,.55));
-  ctx.scale(size,size);
-  ctx.rotate(.035*Math.sin(shot.flight*Math.PI*2));
-  ctx.globalAlpha = shot.lanternOpacity;
-  const glow = ctx.createRadialGradient(0,0,2,0,0,37);
-  glow.addColorStop(0,'#ffcb6a9e'); glow.addColorStop(.42,'#ffac4e3b'); glow.addColorStop(1,'#ff984400');
-  ctx.fillStyle=glow; ctx.fillRect(-37,-37,74,74);
-  const paper=ctx.createLinearGradient(-9,-12,8,10);
-  paper.addColorStop(0,'#f39958'); paper.addColorStop(.45,'#ffe8a5'); paper.addColorStop(1,'#ffa34f');
-  ctx.fillStyle=paper;
-  ctx.beginPath(); ctx.moveTo(-8,-11); ctx.quadraticCurveTo(0,-15,8,-11);
-  ctx.quadraticCurveTo(11,-4,6,9); ctx.quadraticCurveTo(0,12,-6,9);
-  ctx.quadraticCurveTo(-11,-4,-8,-11); ctx.fill();
-  ctx.lineWidth=.7; ctx.strokeStyle='#a05b3980'; ctx.beginPath();
-  ctx.moveTo(-4,-12);ctx.quadraticCurveTo(-6,-2,-3,9);
-  ctx.moveTo(4,-12);ctx.quadraticCurveTo(6,-2,3,9);ctx.stroke();
-  ctx.fillStyle='#a55b36';ctx.beginPath();ctx.ellipse(0,9,5.8,1.7,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#fff3b9';ctx.beginPath();ctx.ellipse(0,8,1.6,2.5,0,0,Math.PI*2);ctx.fill();
+  ctx.translate(x,y);
+  ctx.globalAlpha = light;
+
+  // A handful of ember-sized lights peel off behind the moving star.
+  const tail = smooth(part(flight,0,.35));
+  for (let i=0; i<7 && tail>0; i++) {
+    const lag = (i+1)/7;
+    const dx = Math.sin(i*2.4+flight*6)*lag*9*tail;
+    const dy = (4+lag*32)*tail;
+    ctx.fillStyle = 'rgba(255,203,120,'+(.76-.5*lag)*tail+')';
+    ctx.beginPath(); ctx.arc(dx,dy,1.35-lag*.65,0,Math.PI*2); ctx.fill();
+  }
+  const radius = size*3.6;
+  const glow = ctx.createRadialGradient(0,0,0,0,0,radius);
+  glow.addColorStop(0,'#fff5b8'); glow.addColorStop(.25,'#ffd279b8'); glow.addColorStop(1,'#ffad4600');
+  ctx.fillStyle=glow; ctx.fillRect(-radius,-radius,radius*2,radius*2);
+  ctx.rotate(.13*Math.sin(flight*Math.PI));
+  ctx.beginPath();
+  for (let i=0;i<10;i++) {
+    const angle=i*Math.PI/5-Math.PI/2, r=i%2 ? size*.42 : size;
+    const px=Math.cos(angle)*r, py=Math.sin(angle)*r;
+    if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  ctx.closePath(); ctx.fillStyle='#fff3c0'; ctx.fill();
   ctx.restore();
 }

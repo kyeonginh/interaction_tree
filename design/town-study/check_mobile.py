@@ -89,10 +89,20 @@ def check(url):
         page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         assert snapshot(canvas, block) == settled
         before_ending = snapshot(canvas, crown)
+        ending.fill('71')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        lit_crown = snapshot(canvas, crown)
+        assert lit_crown != before_ending, 'The star should light up at the treetop'
+        overhead = [810, 134, 26, 26]
+        before_lift = snapshot(canvas, overhead)
+        ending.fill('79')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert snapshot(canvas, overhead) != before_lift, 'The star should travel above the tree'
+        expect(page.locator('#credits')).to_be_hidden()
         page.get_by_role('button', name='트리 엔딩 보기').tap()
         expect(page.locator('#credits')).to_be_visible()
         expect(page.locator('#totals')).to_contain_text('구매 400건')
-        assert snapshot(canvas, crown) != before_ending, 'The tree star should light up'
+        assert snapshot(canvas, crown) != lit_crown, 'The star should have left the treetop'
         page.get_by_role('button', name='구매 장면으로').tap()
         expect(page.locator('#credits')).to_be_hidden()
         expect(sales).to_have_value('400')

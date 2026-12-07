@@ -2,7 +2,7 @@ import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
 import {villageHistory} from './history.js?v=1';
-import {endingShot, frameCamera, drawLantern, filmDuration, replayEnd} from './ending.js?v=1';
+import {endingShot, frameCamera, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=2';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -164,7 +164,7 @@ function giftLightAt(t) {
 }
 function drawTree(t,climb,power,film) {
   if (!power) return;
-  const [x,y]=town.tree, [sx,sy]=town.star;
+  const [x,y]=town.tree, sy=town.star[1];
   ctx.globalAlpha=power;
   radial(x,y-(y-sy)*.45,(y-sy)*.33,(y-sy)*.58,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
   let index=0;
@@ -182,17 +182,6 @@ function drawTree(t,climb,power,film) {
     }
     index++;
   }
-  const crown = ease((climb-.87)/.13);
-  if (!crown) {ctx.globalAlpha=1;return;}
-  ctx.globalAlpha=crown;
-  radial(sx,sy,18,18,[[0,'#ffffd1'],[.2,'#ffd888bd'],[1,'#ffc15700']]);
-  ctx.fillStyle='#fff1ba'; ctx.beginPath();
-  for(let i=0;i<10;i++){
-    const a=i*Math.PI/5-Math.PI/2,r=i%2?2.6:6.4;
-    const px=sx+Math.cos(a)*r, py=sy+Math.sin(a)*r;
-    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-  }
-  ctx.closePath();ctx.fill();
   if(climb>.87 && climb<1){
     const f=clamp((climb-.87)/.13);
     ctx.strokeStyle='rgba(255,230,166,'+(1-f)*.85+')';ctx.lineWidth=2;
@@ -306,7 +295,7 @@ function paint(t) {
     }
   }
   drawTree(t,shot.climb,treePower,film);
-  drawLantern(ctx,shot);
+  drawRisingStar(ctx,shot);
   ctx.restore();
 }
 // Repeat seamless snow sheets at three distances. A burst changes their opacity;
