@@ -118,7 +118,7 @@ export function drawSky(ctx, shot, w, h) {
   ctx.restore();
 }
 
-export function drawRisingStar(ctx, shot) {
+export function drawRisingStar(ctx, shot, rays=true) {
   const {burst,flight,starX,starY}=shot;
   if (!burst || flight>=1) return;
   const gain=smooth(part(burst,0,.48))*(1-smooth(part(flight,.82,1)));
@@ -133,7 +133,7 @@ export function drawRisingStar(ctx, shot) {
   ctx.fillStyle=trail;
   ctx.beginPath();ctx.moveTo(-2.5,0);ctx.quadraticCurveTo(-1.25,length*.47,0,length);
   ctx.quadraticCurveTo(.9,length*.48,2.5,0);ctx.fill();
-  if(!shot.reduced && burst<1){
+  if(rays && !shot.reduced && burst<1){
     ctx.strokeStyle='#fff2c8';ctx.lineWidth=1.4;
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4, inner=3+15*burst, outer=inner+(i%2?9:19)*Math.sin(Math.PI*burst);

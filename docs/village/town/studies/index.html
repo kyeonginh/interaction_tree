@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>트리 꼭대기의 별 · 크리스마스 마을</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #1b181a; color: #f7efdf; font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(100%, 1360px); margin: auto; padding: clamp(18px, 4vw, 52px); }
+    h1 { margin: 0; font-size: clamp(24px, 4vw, 40px); }
+    p { margin: 6px 0 22px; color: #cfc2af; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    button { font: inherit; color: inherit; border: 1px solid #665952; border-radius: 5px; padding: 8px 14px; background: transparent; cursor: pointer; }
+    button[aria-pressed=true] { background: #f4dfb6; color: #29221f; }
+    video { display: block; width: 100%; max-height: 70vh; background: #141113; }
+    a { display: inline-block; color: #ead6b3; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>트리 꼭대기의 별</h1>
+    <p>입장 400명 · 구매 300건 · 기부 150회</p>
+    <nav aria-label="비교할 장면">
+      <button type="button" data-clip="winter-star" aria-pressed="true">전체 비교</button>
+      <button type="button" data-clip="beacon" aria-pressed="false">A 베들레헴의 별</button>
+      <button type="button" data-clip="aureole" aria-pressed="false">B 금빛 후광</button>
+      <button type="button" data-clip="votives" aria-pressed="false">C 촛불의 기도</button>
+    </nav>
+    <video src="winter-star.mp4" poster="winter-star.jpg" controls playsinline loop muted preload="metadata" aria-label="세 가지 트리 엔딩 비교"></video>
+    <a href="../">전체 마을 열기</a>
+  </main>
+  <script>
+    const video = document.querySelector('video');
+    const town = document.querySelector('a');
+    const buttons = document.querySelectorAll('button[data-clip]');
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        const clip = button.dataset.clip;
+        for (const choice of buttons) choice.setAttribute('aria-pressed', String(choice === button));
+        video.poster = clip + '.jpg';
+        video.src = clip + '.mp4';
+        video.setAttribute('aria-label', button.textContent);
+        town.href = clip === 'winter-star' ? '../' : '../?star=' + clip;
+        video.play().catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import {studyCue,studyStar,drawStudyCue} from './star-cues.js';
 import {ornaments} from './tree-trimmings.js?v=2';
 import {plazaPieces,drawPlazaPiece,plazaPaving,drawPaving} from './plaza.js?v=3';
 import {snowCoverMask} from './snow-cover.js';
@@ -8,7 +9,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=17';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=18';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -16,6 +17,7 @@ const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const controls = ['guests', 'sales', 'gifts'].map(byId);
+const starStudy=studyCue(new URLSearchParams(location.search).get('star'));
 const history = villageHistory();
 const state = {...history.latest};
 const units = {guests: '명', sales: '건', gifts: '회'};
@@ -351,7 +353,8 @@ function paint(t) {
   }
   drawVillageGlow(ctx,shot,town);
   drawSky(ctx,shot,W,H);
-  drawRisingStar(ctx,shot);
+  if(starStudy)drawStudyCue(ctx,shot,starStudy);
+  drawRisingStar(ctx,studyStar(shot,starStudy),!starStudy);
   ctx.restore();
 
 }
