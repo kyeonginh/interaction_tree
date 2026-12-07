@@ -15,6 +15,24 @@ def snapshot(canvas, area):
     }""", area)
 
 
+def mean_luminance(canvas):
+    return canvas.evaluate("""canvas => {
+      const {width, height} = canvas;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      const linear = Array.from({length: 256}, (_, i) => {
+        const v = i / 255;
+        return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+      });
+      let total = 0, samples = 0;
+      for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) {
+        const i = 4 * (y * width + x);
+        total += .2126*linear[pixels[i]] + .7152*linear[pixels[i+1]] + .0722*linear[pixels[i+2]];
+        samples++;
+      }
+      return total / samples;
+    }""")
+
+
 def check(url):
     with sync_playwright() as runner:
         browser = runner.chromium.launch(
@@ -69,12 +87,14 @@ def check(url):
         woods = [0, 30, 420, 168]
         gifts = page.locator('#gifts')
         bare = snapshot(canvas, woods)
+        opening_light = mean_luminance(canvas)
         page.get_by_role('button', name='기부 +1회').tap()
         expect(page.locator('#gifts-value')).to_have_text('1회')
         for count in (75, 150, 0):
             gifts.fill(str(count))
             page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
             forest = snapshot(canvas, woods)
+            assert .85 < mean_luminance(canvas)/opening_light < 1.15, "Snow exposure drifted"
             if count == 75:
                 halfway = forest
                 assert halfway != bare

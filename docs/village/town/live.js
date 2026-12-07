@@ -1,5 +1,5 @@
 import {streetLights, buildingLights} from './festival.js?v=1';
-import {frontageReflections} from './reflections.js?v=1';
+import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
@@ -194,7 +194,7 @@ let previousDepth = -1;
 function settledFrames(depth) {
   if (!depth) return images;
   if (depth !== previousDepth) {
-    for (const name of ['ground','buildings']) {
+    for (const name of ['ground','buildings','building-glow']) {
       const base = images[name];
       let sheet = winterFrames[name];
       if (!sheet) {
@@ -206,10 +206,28 @@ function settledFrames(depth) {
       const brush = sheet.getContext('2d');
       brush.clearRect(0, 0, sheet.width, sheet.height);
       brush.drawImage(base, 0, 0);
-      brush.globalAlpha = clamp(depth/.72);
+      if (name === 'building-glow') {
+        brush.save();
+        brush.globalCompositeOperation = 'lighter';
+        brush.globalAlpha = .82*depth;
+        brush.drawImage(images['snow-window-glow'], 0, 0);
+        brush.restore();
+        continue;
+      }
+      const dusting = clamp(depth/.72);
+      const deep = clamp((depth-.40)/.60);
+      brush.globalAlpha = dusting;
       brush.drawImage(images[name+'-dusting'], 0, 0);
-      brush.globalAlpha = clamp((depth-.40)/.60);
+      brush.globalAlpha = deep;
       brush.drawImage(images[name+'-deep'], 0, 0);
+      // Expose the unlit scenery for the snow cover. Window glow, lamps and
+      // their reflections are drawn afterwards at their own light levels.
+      brush.globalCompositeOperation = 'source-atop';
+      const shade = name === 'ground' ? .53 : .61;
+      brush.globalAlpha = shade*dusting*(1-.09*deep) + .10*deep;
+      brush.fillStyle = '#040403';
+      brush.fillRect(0, 0, sheet.width, sheet.height);
+      brush.globalCompositeOperation = 'source-over';
       brush.globalAlpha = 1;
     }
     previousDepth = depth;
@@ -217,14 +235,15 @@ function settledFrames(depth) {
   return winterFrames;
 }
 function paint(t) {
-  const settledScene = settledFrames(clamp(state.gifts/150));
+  const depth = clamp(state.gifts/150);
+  const settledScene = settledFrames(depth);
   ctx.drawImage(settledScene.ground,0,0);
   const finale=endingAt(t)/100;
   const sales = Math.max(salesAt(t), purchaseLimit * ease(finale/.77));
   let settled = state.guests;
   while (!motion.matches && settled && t < arrivals[settled-1]+500) settled--;
   pathLights.ground(ctx, sales);
-  drawReflections(ctx, sales, settled);
+  drawReflections(ctx, sales, settled, depth);
   const treePower=Math.max(giftLightAt(t),ease((finale-.77)/.12));
   if(treePower){
     ctx.save();
@@ -251,7 +270,7 @@ function paint(t) {
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15,6,0,0,Math.PI*2);ctx.fill();
     const params=[(b.index%town.columns)*tile,Math.floor(b.index/town.columns)*tile,tile,tile,x-tile/2,y-67-drop,tile,tile];
     ctx.drawImage(settledScene.buildings,...params);
-    buildingLights(ctx,images['building-glow'],b,params,sales,drop);
+    buildingLights(ctx,settledScene['building-glow'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
@@ -294,7 +313,7 @@ function snowfall(t) {
   if(storm){
     snowSheets ??= [snowSheet(568,240,.85,2.6,74),snowSheet(668,160,2.3,5.6,310),snowSheet(825,77,5.4,11.5,940)];
     const seconds=t/1000;
-    weather.fillStyle='rgba(205,222,241,'+.16*storm+')';
+    weather.fillStyle='rgba(29,28,26,'+.09*storm+')';
     weather.fillRect(0,0,W,H);
     for(let i=0;i<snowSheets.length;i++){
       weather.save();
@@ -348,7 +367,7 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','tree-glow','pavement'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','snow-window-glow','tree-glow','pavement'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);

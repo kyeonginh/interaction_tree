@@ -45,7 +45,7 @@ export function frontageReflections(town, festival, pavement) {
   layer.height = town.height;
   const brush = layer.getContext('2d');
   let lastSales, lastSettled;
-  return function draw(ctx, sales, settled) {
+  return function draw(ctx, sales, settled, depth) {
     if (!sales || !settled) return;
     if (sales !== lastSales || settled !== lastSettled) {
       brush.clearRect(0, 0, layer.width, layer.height);
@@ -66,6 +66,10 @@ export function frontageReflections(town, festival, pavement) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     ctx.drawImage(layer, 0, 0);
+    if (depth) {
+      ctx.globalAlpha = .32*depth;
+      ctx.drawImage(layer, 0, 0);
+    }
     ctx.restore();
   };
 }
