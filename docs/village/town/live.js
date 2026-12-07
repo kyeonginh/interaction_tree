@@ -1,6 +1,8 @@
 import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
+import {villageHistory} from './history.js?v=1';
+import {endingShot, frameCamera, drawLantern, filmDuration, replayEnd} from './ending.js?v=1';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -8,7 +10,8 @@ const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const controls = ['guests', 'sales', 'gifts', 'ending'].map(byId);
-const state = {guests: 0, sales: 0, gifts: 0, ending: 0};
+const history = villageHistory();
+const state = {...history.latest, ending: 0};
 const units = {guests: '명', sales: '건', gifts: '회', ending: '%'};
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
@@ -75,16 +78,22 @@ function endingAt(t) {
   if (motion.matches) return state.ending;
   return endingFrom + (state.ending-endingFrom)*clamp((t-endingStart)/endingDuration);
 }
-function change(key, value) {
+function change(key, value, play = false) {
   const now = performance.now(), old = state[key];
+  if (key !== 'ending') {
+    history.record(key,value);
+    state.ending = 0;
+    endingStart = -Infinity;
+  }
   if (key === 'sales') {
     lightFrom = salesAt(now);
     lightStart = motion.matches ? -Infinity : now;
   }
   if (key === 'ending') {
     endingFrom = endingAt(now);
-    endingStart = value > endingFrom && !motion.matches ? now : -Infinity;
-    endingDuration = Math.max(65, (value-endingFrom)*18);
+    if (play && value === 100 && !history.hasEvents) endingFrom = Math.max(endingFrom,replayEnd*100);
+    endingStart = play && !motion.matches ? now : -Infinity;
+    endingDuration = Math.max(1,(value-endingFrom)*filmDuration/100);
   }
   if (key === 'guests') {
     arrivals.length = value;
@@ -112,13 +121,16 @@ function refreshControls() {
   }
   purchaseButton.disabled = state.sales >= purchaseLimit;
   byId('play-ending').textContent = state.ending === 100 ? '구매 장면으로' : '트리 엔딩 보기';
-  byId('totals').textContent = '입장 '+state.guests+'명　·　구매 '+state.sales+'건　·　기부 '+state.gifts+'회';
+  for (const key of ['guests','sales','gifts']) {
+    byId('total-'+key).textContent = state[key]+units[key];
+  }
 }
-function showCredits(ending) {
-  byId('credits').hidden = ending <= 88;
-  const f = clamp((ending-88)/12);
-  byId('credits').style.opacity = f;
-  byId('credits').style.translate = '0 ' + ((1-f)*14) + 'px';
+function showCredits(progress) {
+  const credits = byId('credits');
+  credits.hidden = progress <= 0;
+  if (credits.hidden) return;
+  credits.style.opacity = clamp(progress*6);
+  credits.style.setProperty('--roll', (motion.matches ? 0 : -105*(1-ease(progress)))+'%');
 }
 function radial(x,y,rx,ry,color) {
   ctx.save(); ctx.translate(x,y); ctx.scale(rx,ry);
@@ -131,7 +143,7 @@ function dot(x,y,r,color) {
 }
 function drawEndingRoutes(finale) {
   if (!finale) return;
-  const wave=clamp(finale/.77);
+  const wave=finale;
   ctx.lineCap='round';
   for (const edge of routes) {
     const t=clamp((wave-edge.start)/edge.span);
@@ -150,14 +162,15 @@ function giftLightAt(t) {
   const rise = giftFrom + (.86-giftFrom)*ease(age/480);
   return rise*(1-clamp((age-3100)/2400));
 }
-function drawTree(t,finale,power) {
+function drawTree(t,climb,power,film) {
   if (!power) return;
   const [x,y]=town.tree, [sx,sy]=town.star;
   ctx.globalAlpha=power;
   radial(x,y-(y-sy)*.45,(y-sy)*.33,(y-sy)*.58,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
   let index=0;
-  const shimmer = !motion.matches && t-burstStart<5500;
+  const shimmer = !motion.matches && !film && t-burstStart<5500;
   for(const [px,py] of town.ornaments) {
+    if (climb > 0 && (y-py)/(y-sy) > climb+.025) continue;
     const wave=shimmer ? Math.max(0,Math.sin((t-burstStart)*.004+index*2.4))**5 : 0;
     const r=5.4+wave*4;
     radial(px,py,r,r,[[0,'#fff9d9'],[.30,'#ffd674d9'],[1,'#ffbd4900']]);
@@ -169,7 +182,7 @@ function drawTree(t,finale,power) {
     }
     index++;
   }
-  const crown = ease((finale-.77)/.12);
+  const crown = ease((climb-.87)/.13);
   if (!crown) {ctx.globalAlpha=1;return;}
   ctx.globalAlpha=crown;
   radial(sx,sy,18,18,[[0,'#ffffd1'],[.2,'#ffd888bd'],[1,'#ffc15700']]);
@@ -180,8 +193,8 @@ function drawTree(t,finale,power) {
     if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
   }
   ctx.closePath();ctx.fill();
-  if(finale>.72 && finale<.99){
-    const f=clamp((finale-.72)/.27);
+  if(climb>.87 && climb<1){
+    const f=clamp((climb-.87)/.13);
     ctx.strokeStyle='rgba(255,230,166,'+(1-f)*.85+')';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(x,y,5+f*170,3+f*78,0,0,Math.PI*2);ctx.stroke();
   }
@@ -234,17 +247,26 @@ function settledFrames(depth) {
   }
   return winterFrames;
 }
+let filmStorm = 0;
 function paint(t) {
-  const depth = clamp(state.gifts/150);
+  const film = state.ending > 0;
+  const progress = endingAt(t)/100;
+  const shot = endingShot(progress,town,motion.matches);
+  const scene = film ? history.sample(progress/replayEnd) : state;
+  const pulse = scene.growing === 'gifts' ? Math.sin(Math.PI*scene.phase) : 0;
+  filmStorm = motion.matches ? 0 : pulse*.8;
+  const depth = clamp(Math.round(scene.gifts)/150);
   const settledScene = settledFrames(depth);
+  ctx.save();
+  frameCamera(ctx,shot,W,H);
   ctx.drawImage(settledScene.ground,0,0);
-  const finale=endingAt(t)/100;
-  const sales = Math.max(salesAt(t), purchaseLimit * ease(finale/.77));
-  let settled = state.guests;
-  while (!motion.matches && settled && t < arrivals[settled-1]+500) settled--;
+  const sales = Math.max(film ? scene.sales : salesAt(t), purchaseLimit*ease(shot.routes));
+  const guestCount = Math.ceil(scene.guests);
+  let settled = film ? Math.floor(scene.guests) : guestCount;
+  while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
-  const treePower=Math.max(giftLightAt(t),ease((finale-.77)/.12));
+  const treePower=Math.max(film ? pulse*.8 : giftLightAt(t),shot.climb);
   if(treePower){
     ctx.save();
     ctx.globalAlpha=treePower;
@@ -252,17 +274,25 @@ function paint(t) {
     ctx.drawImage(images['tree-glow'],...town.treeGlowOrigin);
     ctx.restore();
   }
-  showCredits(100*finale);
+  showCredits(shot.credits);
+  if (film) {
+    const value = Math.round(progress*100);
+    byId('ending').value = value;
+    byId('ending-value').textContent = value+'%';
+    byId('ending').setAttribute('aria-valuetext',value+'%');
+  }
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
   pathLights.lanterns(ctx, sales);
   drawStreetLights(ctx, sales);
-  drawEndingRoutes(finale);
+  drawEndingRoutes(shot.routes);
   ctx.restore();
   const tile=town.tile;
   for(const b of sorted) {
-    if(b.index>=state.guests) continue;
-    const progress = motion.matches || arrivals[b.index]===undefined ? 1 : clamp((t-arrivals[b.index])/500);
+    if(b.index>=guestCount) continue;
+    let progress = 1;
+    if (!motion.matches && film && scene.growing === 'guests') progress = clamp(scene.guests-b.index);
+    if (!motion.matches && !film && arrivals[b.index]!==undefined) progress = clamp((t-arrivals[b.index])/500);
     if(!progress)continue;
     const [x,y]=b.p;
     const drop=town.drop*(1-ease(progress));
@@ -275,7 +305,9 @@ function paint(t) {
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
   }
-  drawTree(t,finale,treePower);
+  drawTree(t,shot.climb,treePower,film);
+  drawLantern(ctx,shot);
+  ctx.restore();
 }
 // Repeat seamless snow sheets at three distances. A burst changes their opacity;
 // positions keep advancing even when another donation arrives mid-shower.
@@ -308,7 +340,7 @@ function stormAt(t){
   return (stormFrom+(1-stormFrom)*ease(age/.68))*(1-ease((age-3.1)/2.7));
 }
 function snowfall(t) {
-  const storm=stormAt(t);
+  const storm=state.ending ? filmStorm : stormAt(t);
   if(storm || lastWeather) weather.clearRect(0,0,W,H);
   if(storm){
     snowSheets ??= [snowSheet(568,240,.85,2.6,74),snowSheet(668,160,2.3,5.6,310),snowSheet(825,77,5.4,11.5,940)];
@@ -338,7 +370,7 @@ function tick(t){
   const lighting=t<burstStart+5510;
   if(dirty || moving || lighting){paint(t);dirty=false;}
   const snowing=snowfall(t);
-  if(moving || lighting || snowing){dirty=moving || lighting;schedule();}
+  if(moving || lighting || (snowing && !state.ending)){dirty=moving || lighting;schedule();}
 }
 function expanded(on){
   stage.classList.toggle('expanded',on);
@@ -351,10 +383,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.c
 motion.addEventListener('change',()=>{dirty=true;schedule();});
 byId('reset').onclick=()=>{
   byId("gifts").max = 150;
+  history.clear();
   Object.assign(state,{guests:0,sales:0,gifts:0,ending:0});
   endingFrom=lightFrom=0;endingStart=lightStart=burstStart=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
-byId('play-ending').onclick = () => change('ending', state.ending === 100 ? 0 : 100);
+byId('play-ending').onclick = () => change('ending', state.ending === 100 ? 0 : 100, true);
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
 for(const button of document.querySelectorAll('[data-increment]')) {
   const key = button.dataset.increment;
@@ -375,7 +408,10 @@ async function start(){
   sorted=town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})).sort((a,b)=>b.depth-a.depth);
   const params=new URLSearchParams(location.search);
   selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
-  if(selected>=0)state.guests=Math.max(state.guests,selected+1);
+  if(selected>=0 && state.guests<selected+1) {
+    state.guests=selected+1;
+    history.record('guests',state.guests);
+  }
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
   visibleStreet=streetMask(); roadNetwork();

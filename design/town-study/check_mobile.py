@@ -74,6 +74,20 @@ def check(url):
         page.touchscreen.tap(bounds['x'] + bounds['width'] - 1, bounds['y'] + bounds['height']/2)
         expect(sales).to_have_value('400')
         page.wait_for_timeout(100)
+        # The first recorded change was the guest slider. Early replay should
+        # show the unlit village, then restore the exact live view on exit.
+        settled = snapshot(canvas, block)
+        page.reload()
+        expect(page.locator('#loading')).to_be_hidden(timeout=30000)
+        expect(sales).to_have_value('400')
+        ending = page.locator('#ending')
+        ending.fill('3')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert snapshot(canvas, block) != settled
+        expect(sales).to_have_value('400')
+        ending.fill('0')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert snapshot(canvas, block) == settled
         before_ending = snapshot(canvas, crown)
         page.get_by_role('button', name='트리 엔딩 보기').tap()
         expect(page.locator('#credits')).to_be_visible()
@@ -107,7 +121,11 @@ def check(url):
         expect(sales).to_have_attribute('max', '400')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
-        print(f'Passed mobile purchases, slider, tree ending and reset at {page.url}')
+        page.reload()
+        expect(page.locator('#loading')).to_be_hidden(timeout=30000)
+        expect(sales).to_have_value('0')
+        expect(gifts).to_have_value('0')
+        print(f'Passed mobile controls, timeline restore, replay, credits and reset at {page.url}')
         browser.close()
 
 
