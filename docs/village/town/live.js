@@ -17,7 +17,7 @@ const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const controls = ['guests', 'sales', 'gifts'].map(byId);
-const starStudy=studyCue(new URLSearchParams(location.search).get('star'));
+const starStudy = studyCue(new URLSearchParams(location.search).get('star')) ?? studyCue('votives');
 const history = villageHistory();
 const state = {...history.latest};
 const units = {guests: '명', sales: '건', gifts: '회'};
@@ -353,8 +353,8 @@ function paint(t) {
   }
   drawVillageGlow(ctx,shot,town);
   drawSky(ctx,shot,W,H);
-  if(starStudy)drawStudyCue(ctx,shot,starStudy);
-  drawRisingStar(ctx,studyStar(shot,starStudy),!starStudy);
+  drawStudyCue(ctx,shot,starStudy);
+  drawRisingStar(ctx,studyStar(shot,starStudy),false);
   ctx.restore();
 
 }
