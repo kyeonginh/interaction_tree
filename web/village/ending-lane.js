@@ -296,7 +296,7 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
       bulbPositions.setDrawRange(0,Math.round(bulbs.length*snow));
 
     }
-    for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.climb>0;
+    for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.burst>0;
     for(const {path,strips,tip,pool} of trails){
       const distance=path.total*path.progress(shot.seconds*1000);
       path.legs.forEach((leg,i)=>{

@@ -48,10 +48,19 @@ def check(url):
           const {endingRoute} = await import('./ending-route.js');
           const route = endingRoute(town);
           const {drawEndingPaths}=await import('./ending-roads.js');
+          const {endingShot}=await import('./ending.js');
+          for(const ms of [13500,14800,15599,15600]){
+            const shot=endingShot(ms,town,false,route);
+            if(shot.burst || shot.flight)throw Error('Top star lit before the arrivals finished');
+          }
+          const flash=endingShot(16000,town,false,route);
+          if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
+          const launch=endingShot(18000,town,false,route);
+          if(!launch.flight || launch.credits)throw Error('Meteor should precede the credits');
           const canvas=document.createElement('canvas');
           canvas.width=town.width; canvas.height=town.height;
           const ctx=canvas.getContext('2d');
-          drawEndingPaths(ctx,route,{seconds:.4,lines:1,climb:0,flight:0});
+          drawEndingPaths(ctx,route,{seconds:.4,lines:1,burst:0,flight:0});
           const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
           const origins=route.paths.map(path=>route.map(path.at(0)));
           const visible=origins.map(()=>0);
@@ -125,7 +134,7 @@ def check(url):
               return lamps;
             }""")
 
-        seek_frame(18.2)
+        seek_frame(16.4)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
         for seconds in (15.8,22.6,23,24.5,26.5):
@@ -140,7 +149,7 @@ def check(url):
         for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
-        for seconds in (24.1, 30.7, 34.7, 38):
+        for seconds in (21.9, 30.7, 34.7, 38):
             seek_frame(seconds)
             positions.append(page.locator('.roll').bounding_box())
         assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))

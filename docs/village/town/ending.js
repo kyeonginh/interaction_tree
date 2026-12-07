@@ -8,26 +8,25 @@ export function endingShot(ms, town, reduced, route) {
   // Let the moving front and the street camera share one exterior-to-plaza clock.
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
-  const climb=part(ms,15700,17200);
-  const burst=part(ms,17200,17950);
-  const bloom=smooth(part(ms,17200,19700));
-  const flight=part(ms,19700,24000);
-  const credits=part(ms,24000,37800);
+  const burst=part(ms,15700,16400);
+  const bloom=smooth(part(ms,15700,17500));
+  const flight=part(ms,17500,21800);
+  const credits=part(ms,21800,37800);
   const [sx,top]=town.star;
   const rise=flight*flight*(2-flight);
   const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
   const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,11600,13100)));
-  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,18000,19400)));
+  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,16500,17300)));
   const plazaY=(town.tree[1]+top)/2;
-  const ascent=smooth(part(ms,19100,21700));
+  const ascent=smooth(part(ms,17100,19500));
   const follow=1-(1-rise)**1.35;
   const zoom=reduced?1.22:1.22+.52*track+.58*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow,ascent);
-  return {laneFade,seconds:ms/1000,thread,lines,climb,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  return {laneFade,seconds:ms/1000,thread,lines,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -145,46 +144,6 @@ export function drawRisingStar(ctx, shot) {
   const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
   for(const [p,c] of [[0,'#fff9e4'],[.1,'#fff5d9'],[.24,'#f9d29ca8'],[.55,'#ffbf742c'],[1,'#ffd48d00']]) halo.addColorStop(p,c);
   ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,radius*2,radius*2);
-  ctx.restore();
-}
-
-export function drawClimb(ctx, shot, town) {
-  if (!shot.climb || shot.burst>=1) return;
-  const [x,base]=town.tree, [sx,top]=town.star, h=base-top;
-  const radius=Math.max(...town.ornaments.map(p=>Math.abs(p[0]-x)));
-  ctx.save();ctx.lineCap='round';ctx.globalAlpha=1-shot.burst;
-  const heads=shot.reduced?2:4;
-  for(let strand=0;strand<heads;strand++){
-    const head=shot.climb**(1+.09*strand);
-    const start=Math.max(0,head-.30);
-    const phase=strand*2*Math.PI/heads;
-    const position=t=>{
-      const angle=t*8+phase;
-      return [mix(x,sx,t)+radius*(1-t)*.91*Math.sin(angle),
-        base-h*t+6*(1-t)*Math.cos(angle)];
-    };
-    ctx.beginPath();
-    // Intersect the trail with each camera-facing half turn. Including the
-    // exact silhouette crossings keeps the line continuous up to either edge.
-    for(let turn=0;turn<=2;turn++){
-      const middle=turn*2*Math.PI;
-      const from=Math.max(start,(middle-Math.PI/2-phase)/8);
-      const to=Math.min(head,(middle+Math.PI/2-phase)/8);
-      if(from>=to)continue;
-      ctx.moveTo(...position(from));
-      const steps=Math.ceil((to-from)*80);
-      for(let i=1;i<=steps;i++)ctx.lineTo(...position(mix(from,to,i/steps)));
-    }
-    ctx.strokeStyle='#ffc77766';ctx.lineWidth=7;ctx.stroke();
-    ctx.strokeStyle=strand%2?'#ffda96':'#fff2ce';ctx.lineWidth=2.2;ctx.stroke();
-    const front=Math.cos(head*8+phase);
-    if(front<=0)continue;
-    const [px,py]=position(head);
-    ctx.save();ctx.globalAlpha*=Math.min(1,front/.2);
-    const glow=ctx.createRadialGradient(px,py,0,px,py,10);
-    glow.addColorStop(0,'#fff5d7');glow.addColorStop(.25,'#ffe2a3');
-    glow.addColorStop(1,'#ffc57600');ctx.fillStyle=glow;ctx.fillRect(px-10,py-10,20,20);ctx.restore();
-  }
   ctx.restore();
 }
 

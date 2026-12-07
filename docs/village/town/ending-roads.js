@@ -2,7 +2,7 @@
 export function drawEndingPaths(ctx,route,shot){
   if(!shot.lines || shot.flight>=.3)return;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.globalAlpha=shot.lines*(1-.72*shot.climb)*Math.max(0,1-shot.flight/.3);
+  ctx.globalAlpha=shot.lines*(1-.72*shot.burst)*Math.max(0,1-shot.flight/.3);
   for(const path of route.paths){
     const progress=path.progress(shot.seconds*1000);
     if(!progress)continue;
