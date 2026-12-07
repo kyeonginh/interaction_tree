@@ -68,8 +68,16 @@ def check(url):
         expect(page.locator('#ending-time')).to_have_text('0:29')
         page.locator('#stop-ending').click()
 
-        page.clock.install()
+        def seek_frame(seconds):
+            seek.fill(str(seconds))
+            page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+
+        # Exercise real playback and read the exact presented frame via the same
+        # seek bar the operator uses. A clock swap can strand an already queued RAF.
+        seek_frame(21)
         page.locator('#play-ending').evaluate('button=>button.click()')
+        expect(page.locator('#ending-time')).to_have_text('0:22')
+        pause.evaluate('button=>button.click()')
 
         def lit_pixels():
             return page.locator('#town').evaluate("""canvas => {
@@ -80,16 +88,16 @@ def check(url):
               return lamps;
             }""")
 
-        page.clock.fast_forward(22100)
+        seek_frame(22.1)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
-        page.clock.fast_forward(5300)
+        seek_frame(27.4)
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
         for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
-        for milliseconds in (100, 3200, 4000, 3500):
-            page.clock.fast_forward(milliseconds)
+        for seconds in (27.5, 30.7, 34.7, 38):
+            seek_frame(seconds)
             positions.append(page.locator('.roll').bounding_box())
         assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))
         assert positions[0]['y'] > 850 and positions[-1]['y']+positions[-1]['height'] <= 1
