@@ -38,7 +38,7 @@ let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=8').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=9').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -179,16 +179,19 @@ function drawTree(t,count,power,film) {
     if(on)radial(0,0,p.bow?11:8,p.bow?7:8,[[0,'#ffe0a2be'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
     if(p.bow){
       const folds=ctx.createLinearGradient(-8,-3,8,3);
-      folds.addColorStop(0,on?'#ef8b68':'#b25a4b');folds.addColorStop(.35,'#9a2e39');
-      folds.addColorStop(.54,on?'#ffb47c':'#b85b4d');folds.addColorStop(1,'#9e3340');
+      folds.addColorStop(0,on?'#ef8b68':'#5a3331');folds.addColorStop(.35,on?'#9a2e39':'#392729');
+      folds.addColorStop(.54,on?'#ffb47c':'#623836');folds.addColorStop(1,on?'#9e3340':'#422b2e');
       ctx.fillStyle=folds;ctx.beginPath();ctx.moveTo(0,0);
       ctx.bezierCurveTo(-12,-8,-12,5,0,0);ctx.bezierCurveTo(12,5,12,-8,0,0);
       for(const [a,b] of [[5,8],[2,7],[1,9],[0,2],[-4,8],[-5,6],[-7,7]])ctx.lineTo(a,b);
-      ctx.closePath();ctx.fill();dot(0,0,1.6,on?'#ffe1a2':'#c29157');
-    }else{
+      ctx.closePath();ctx.fill();dot(0,0,1.6,on?'#ffe1a2':'#665544');
+    }else if(on){
       const finish=ctx.createRadialGradient(-1,-1,0,0,0,3.8);
-      finish.addColorStop(0,on?'#fff3d5':'#caab89');finish.addColorStop(.24,p.color);finish.addColorStop(.65,p.color);
-      finish.addColorStop(1,'#52352f');dot(0,0,3.8,finish);dot(-1,-1,.78,on?'#fff8e2':'#e1c6a9');
+      finish.addColorStop(0,'#fff3d5');finish.addColorStop(.24,p.color);finish.addColorStop(.65,p.color);
+      finish.addColorStop(1,'#52352f');dot(0,0,3.8,finish);dot(-1,-1,.78,'#fff8e2');
+    }else{
+      ctx.globalAlpha=.32;
+      dot(0,0,3.8,p.color);
     }
     ctx.restore();
   }

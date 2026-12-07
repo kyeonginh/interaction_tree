@@ -146,7 +146,7 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
   const glowSprite=new T.SpriteMaterial({map:halo,color:0xffdf9d,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const poolMat=new T.MeshBasicMaterial({map:halo,color:0xffcd87,transparent:true,opacity:.62,depthWrite:false});
   const treePoint=p=>new T.Vector3(tx+p.x*treeHeight,p.y*treeHeight,tz+p.z*treeHeight);
-  const cord=new T.LineBasicMaterial({color:0xc89956});
+  const cord=new T.LineBasicMaterial({color:0x544738});
   for(const ring of garlands){
     const string=new T.LineLoop(new T.BufferGeometry().setFromPoints(ring.map(treePoint)),cord);
     scene.add(string);
@@ -163,13 +163,13 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
   const ornamentHalo=new T.SpriteMaterial({map:halo,color:0xffcc85,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending});
   for(const p of ornaments){
     const color=p.bow?'#bd353c':p.color;
-    const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.12,
+    const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:0,
       metalness:.22,roughness:.36,side:T.DoubleSide});
 
     const obj=new T.Mesh(p.bow?bow:bauble,material);
     obj.position.copy(treePoint(p));obj.rotation.y=Math.PI/2-p.angle;obj.rotateZ(p.tilt);obj.scale.setScalar(p.scale);
     scene.add(obj);
-    const knot=mesh(scene,bauble,glow(0xffcc7d),obj.position.x,obj.position.y+(p.bow?0:.059),obj.position.z);
+    const knot=mesh(scene,bauble,material,obj.position.x,obj.position.y+(p.bow?0:.059),obj.position.z);
     knot.position.x+=.016*Math.cos(p.angle);knot.position.z+=.016*Math.sin(p.angle);
     knot.scale.setScalar((p.bow?.45:.29)*p.scale);
     const reflection=new T.Sprite(ornamentHalo);
@@ -290,9 +290,9 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
       }
       for(const {material,height,reflection} of decorations){
         const warmth=Math.min(1,Math.max(0,(snow-height+.04)/.08));
-        material.emissiveIntensity=.12+.88*warmth;reflection.visible=warmth>.45;
+        material.emissiveIntensity=warmth;reflection.visible=warmth>.45;
       }
-      treeWash.intensity=1.4+3.8*snow;
+      treeWash.intensity=5.2*snow;
       bulbPositions.setDrawRange(0,Math.round(bulbs.length*snow));
 
     }
