@@ -1,5 +1,6 @@
 import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=1';
+import {pathLanterns} from './path-lanterns.js?v=1';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -16,7 +17,7 @@ let town, images, sorted, selected = -1, arrivals = [], routes = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
 let lastWeather = false, dirty = true;
-let visibleStreet, drawStreetLights, drawReflections;
+let visibleStreet, drawStreetLights, drawReflections, pathLights;
 const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let endingFrom = 0, endingStart = -Infinity, endingDuration = 1;
@@ -195,6 +196,7 @@ function paint(t) {
   const sales = Math.max(salesAt(t), purchaseLimit * ease(finale/.77));
   let settled = state.guests;
   while (!motion.matches && settled && t < arrivals[settled-1]+500) settled--;
+  pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled);
   const treePower=Math.max(giftLightAt(t),ease((finale-.77)/.12));
   if(treePower){
@@ -207,6 +209,7 @@ function paint(t) {
   showCredits(100*finale);
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
+  pathLights.lanterns(ctx, sales);
   drawStreetLights(ctx, sales);
   drawEndingRoutes(finale);
   ctx.restore();
@@ -330,6 +333,8 @@ async function start(){
   if(selected>=0)state.guests=Math.max(state.guests,selected+1);
   drawStreetLights=streetLights(town,festival);
   drawReflections=frontageReflections(town,festival,images.pavement);
-  visibleStreet=streetMask(); roadNetwork(); refreshControls(); byId('loading').hidden=true; schedule();
+  visibleStreet=streetMask(); roadNetwork();
+  pathLights=pathLanterns(town,images.pavement);
+  refreshControls(); byId('loading').hidden=true; schedule();
 }
 start().catch(()=>{byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';});
