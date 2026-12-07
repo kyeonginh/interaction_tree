@@ -48,7 +48,8 @@ def box(name,center,dimensions,mat):
 
 garden_bulbs = {
     'berryglass': ('FF6257', 2.1), 'petals': ('F93220', .86),
-    'goldglass': ('FFCD7D', 3), 'ivoryglass': ('FFF1BC', 2.4), 'candle': ('FFA868', .55)
+    'goldglass': ('FFCD7D', 3), 'ivoryglass': ('FFF1BC', 2.4), 'candle': ('FFA868', .55),
+    'jadeglass': ('33C29E', 2.0), 'roseglass': ('FF598F', 1.8)
 }
 schemes = {scheme['id']: scheme for scheme in manifest['colorways']}
 finishes = {}

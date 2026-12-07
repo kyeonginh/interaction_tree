@@ -86,6 +86,26 @@ def walnut_paving(ground, layout, pavement):
     return Image.alpha_composite(ground.convert('RGBA'), stone)
 
 
+def pack_garden_lights(lit, dry, layout, destination):
+    """Replace only garden lights in the shared exposure atlases."""
+    exposure = np.asarray(lit.convert('RGB'),dtype=float)
+    delta = np.maximum(exposure - np.asarray(dry.convert('RGB')), 0)
+    gain = np.clip((delta.max(axis=2)-6)/22, 0, 1)
+    alpha = np.asarray(dry.getchannel('A'))*gain
+    layer = Image.fromarray(np.dstack((delta,alpha)).round().astype('uint8'))
+    size, columns = layout['tile'], layout['columns']
+    for name in ('building-glow', 'shop-light'):
+        path = destination / (name+'.webp')
+        if not path.is_file():
+            continue
+        atlas = Image.open(path).convert('RGBA')
+        for index, building in enumerate(layout['buildings']):
+            if 'garden' in building['venue']:
+                x, y = index%columns*size, index//columns*size
+                atlas.paste(layer.crop((x,y,x+size,y+size)),(x,y))
+        atlas.save(path,lossless=True)
+
+
 def pack(source, destination):
     layout = json.loads((source / 'scene.json').read_text())
     destination.mkdir(parents=True, exist_ok=True)
@@ -107,6 +127,11 @@ def pack(source, destination):
             ground_mask = walkway if name.startswith('ground') else None
             strength = .13 if name == 'ground-snow' else .18
             graded = charcoal_night(graded, ground_mask, strength)
+            if name == 'buildings' and (source/'gardens-lit.png').is_file():
+                r, g, b, a = Image.open(source/'gardens-lit.png').convert('RGBA').split()
+                lit = Image.merge('RGBA', (r.point(lambda n: round(.83*n)),
+                                           g.point(lambda n: round(.90*n)), b, a))
+                pack_garden_lights(charcoal_night(lit), graded, layout, destination)
             base = name.removesuffix('-snow')
             if name == base:
                 dry_frames[base] = graded

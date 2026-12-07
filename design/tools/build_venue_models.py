@@ -20,9 +20,10 @@ PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C5
                stone='836256', glass='59635B', ink='3F3436', food='DB9B55',
                planter=base['planter'], ribbon=base['ribbon'], grass='507968', path='CAA990',
                brass='9C714A', leaves='33685A', berryglass='D45B58', petals='D42732',
-               goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88',
+               goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88', jadeglass='2A9D87', roseglass='D75586',
                chili_sauce='E43616', rice_cake='FFC68D',
                book_cover='843D39', book_paper='E5CAA0', book_fold='714C36', bookmark='B7423A',
+               velvet='BB3958', enamel='38897E', mulberry='895078', honey='E3A64C', snowball='ECE3D2', felt='302B2C', scarf='C73239', carrot='E5883E', wood_seat='A97855', gift_band='E9C788', parcel_red='C44448', parcel_pine='487362',
                tray='544039', batter='EAB164', sear='94522F', skewer='D8AB75',
                broth='93613A', sauce='CB492D', tteok='FFE0A0')
 vertices, faces, slots = [], [], []
@@ -326,22 +327,112 @@ def pine(x,y,h,r):
         planting(x+dx*r,y+dy*r,width*r,width*r*.87,z*h,(1-z)*h*.59)
 
 
+def garden_bench(x, y, width):
+    for offset in (3, width-7):
+        box(x+offset,y+1,4,11,2,10,'brass')
+    box(x,y,width,14,12,3,'wood_seat')
+    box(x,y,width,3,15,12,'wood_seat')
+
+
+def wrapped_parcel(x, y, side, wrap, z=2):
+    height = side*.78
+    box(x,y,side,side,z,height,wrap)
+    box(x+side*.4,y-.4,side*.2,side+.8,z,height+1,'gift_band')
+    box(x-.4,y+side*.4,side+.8,side*.2,z,height+1.2,'gift_band')
+
+
+def gift_tower():
+    wrapped_parcel(13, 24, 52, 'parcel_red')
+    wrapped_parcel(60, 52, 30, 'mulberry')
+    top_z = 2 + 52*.78 + 1.2
+    wrapped_parcel(19, 31, 39, 'enamel', top_z)
+    bow_z = top_z + 39*.78 + 1.2
+    for sign in (-1, 1):
+        loop = [(39, 50, bow_z), (39+sign*12, 48, bow_z+15),
+                (39+sign*21, 51, bow_z+12), (39+sign*16, 54, bow_z+5),
+                (39, 50, bow_z)]
+        for a, b in zip(loop, loop[1:]):
+            rod(a, b, 3, 'goldglass')
+    oval(39, 50, bow_z+2, 5, 5, 4, 'honey')
+
+
+def candy_cane(x, y, height, sign):
+    radius = 11
+    bend = height-radius
+    points = [(x,y,z) for z in range(4,bend,10)]
+    for i in range(9):
+        angle = math.pi*i/8
+        points.append((x+sign*radius*(1-math.cos(angle)),y,bend+radius*math.sin(angle)))
+    points.append((x+sign*2*radius,y,bend-8))
+    for i, (a,b) in enumerate(zip(points,points[1:])):
+        color = 'ivoryglass' if i%2 else 'berryglass'
+        rod(a,b,5,color,12)
+        oval(*b,5,5,5,color)
+
+
+def snow_sleigh():
+    # Gold runners curl up at the nose on both sides of a cherry-red sleigh.
+    for y in (31, 65):
+        rail = [(10,y,7), (65,y,7), (81,y,11), (91,y,22), (90,y,30)]
+        for a,b in zip(rail,rail[1:]):
+            rod(a,b,2.8,'honey')
+        for x in (25,62):
+            rod((x,y,7),(x+5,y,19),2.5,'brass')
+        edge = [(13,44),(18,46),(27,31),(55,26),(68,29),(85,41),
+                (83,27),(71,19),(24,17)]
+        profile(edge,y,3,'scarf')
+        for a,b in zip(edge[:5],edge[1:6]):
+            rod((a[0],y+1,a[1]),(b[0],y+1,b[1]),2,'gift_band')
+    box(19,34,55,30,18,5,'wood_seat')
+    oval(47,48,40,19,18,20,'snowball')
+    oval(48,48,64,15,14,15,'snowball')
+    rod((47,48,51),(47,48,56),14,'enamel',16)
+    for dx in (-5,5):
+        oval(49+dx,60,66,2,2,2,'felt')
+    rod((50,60,62),(53,70,62),3,'carrot',8,.5)
+    rod((48,48,74),(48,48,78),15,'ivoryglass',16)
+    rod((48,48,78),(58,47,94),14,'scarf',16,2)
+    oval(59,47,94,4,4,4,'snowball')
+
+
+def snowman():
+    x, y = 49, 47
+    for z, width, height in [(25,26,25), (57,20,20), (84,15.5,16)]:
+        oval(x,y,z,width,width*.94,height,'snowball')
+    rod((x,y,69),(x,y,75),16.5,'scarf',16)
+    profile([(52,73),(61,73),(65,51),(57,53)],60,4,'scarf')
+    for dx in (-6,6):
+        oval(x+dx,y+13,87,2.7,2.4,2.7,'felt')
+    rod((x,y+13,82),(x+2,y+25,80),3.5,'carrot',8,.5)
+    for z in (49,59):
+        oval(x,y+18,z,2.9,2.3,2.9,'felt')
+    rod((x,y,96),(x,y,99),19,'felt',16)
+    rod((x,y,98),(x-1,y,113),12,'felt',12,10)
+    rod((x,y,99),(x,y,103),12.2,'scarf',12)
+    for side in (-1,1):
+        rod((x+side*16,y,57),(x+side*36,y+1,72),1.9,'wood_seat')
+        rod((x+side*28,y+1,66),(x+side*28,y+3,76),1.3,'wood_seat')
+
+
 def gardens(kind,form):
     box(4,4,92,92,0,1,'grass')
     # Keep the path open between the two low, street-facing planter walls.
-    for x in (6,63):
-        box(x,84,31,9,1,9,'planter')
-        box(x+1,85,29,7,10,1,'grass')
+    for x in (7,72):
+        box(x,84,21,7,1,6,'planter')
+        box(x+1,85,19,5,7,1,'grass')
     for i in range(3):
-        box(40+i*2,83-i*12,19,7,1,1,'path')
+        box(34+i*2,83-i*12,31,9,1,1,'path')
     if kind=='pine-garden':
-        trees=([(34,29,78,27),(69,38,55,22),(23,60,45,19)] if form==1
-               else [(54,32,82,38),(22,59,37,17)])
+        trees=([(35,30,83,30),(74,26,43,16)] if form==1
+               else [(77,19,45,14)])
         for tree in trees:
             pine(*tree)
-        if form==2:
-            box(9,58,26,5,1,5,'stone')
-            box(30,59,5,23,1,5,'stone')
+        if form==1:
+            wrapped_parcel(37,49,25,'parcel_red')
+            wrapped_parcel(63,52,20,'parcel_pine')
+            wrapped_parcel(21,65,16,'honey')
+        else:
+            gift_tower()
     elif kind=='berry-garden':
         # Two joined planting bands leave a street-facing forecourt.
         crowns=([(22,27,16,18,31),(48,24,20,16,35),(75,25,17,17,29),
@@ -352,7 +443,17 @@ def gardens(kind,form):
             planting(x,y,rx,ry,2,h)
             for dx,dy in [(-.34,.15),(.19,.4),(.42,.05)]:
                 oval(x+dx*rx,y+dy*ry,h+1,2.7,2.7,2.8,'berryglass')
+        if form==1:
+            box(8,42,67,34,1,7,'mulberry')
         if form==2:
+            # A wide raspberry seat in front of the wreath, clear of the planting.
+            for x in (18,71):
+                box(x,64,7,18,2,18,'brass')
+            box(13,60,70,23,17,6,'gift_band')
+            box(15,59,66,22,22,5,'velvet')
+            profile([(15,26),(15,43),(22,47),(47,44),(74,47),(81,42),(81,26)],58,5,'velvet')
+            for x in (12,78):
+                box(x,61,6,18,24,8,'gift_band')
             for x in (16,84):box(x,22,3,4,2,45,'stone')
             box(14,21,75,5,44,4,'stone')
             for x in (25,44,65,78):
@@ -362,8 +463,8 @@ def gardens(kind,form):
         beds=([(33,28,28,20),(69,29,23,21),(24,50,17,18)] if form==1
               else [(24,31,18,24),(26,56,16,20),(74,31,19,25)])
         for x,y,rx,ry in beds:planting(x,y,rx,ry,1,19)
-        trunks=([(15,35,62),(30,46,73),(44,27,64),(58,41,75),(77,33,59)] if form==1
-                else [(16,43,60),(28,52,72),(36,33,56),(65,40,68),(79,35,74)])
+        trunks=([(20,20,45),(76,16,48)] if form==1
+                else [(15,21,56),(28,15,67),(80,21,59)])
         for i,(x,y,h) in enumerate(trunks):
             lean=(-2,2,0)[i%3]
             rod((x,y,2),(x+lean,y,h),2.7,'trim',8,1.5)
@@ -371,20 +472,23 @@ def gardens(kind,form):
                 rod((x+lean*.5,y,z*h),(x+dx,y+2,z*h+12),1.4,'trim',8,.7)
             for z in (23,33):
                 rod((x-1,y+2,z),(x+1.5,y+2,z+1.5),.8,'ink')
-        if form==2:box(61,68,25,7,1,5,'stone')
+        if form==1:
+            candy_cane(17, 49, 84, 1)
+            candy_cane(81, 49, 84, -1)
+            wrapped_parcel(21, 68, 17, 'enamel')
+        else:
+            garden_bench(53,75,33)
     elif form==1:
         for x in (8,28,48,68):box(x,9,19.5,15,1,24,'stone')
         for y in (24,43,62):box(74,y,14,18.5,1,18,'stone')
-        box(9,75,24,9,1,9,'stone')
-        planting(32,33,21,11,1,15)
-        planting(61,43,12,22,1,13)
+        snow_sleigh()
+        wrapped_parcel(16,73,15,'enamel')
     else:
-        box(7,8,85,32,1,22,'stone')
-        box(38,40,54,22,1,13,'stone')
-        planting(35,24,23,12,23,17)
-        planting(68,25,16,11,23,13)
-        for i in range(4):box(12,40+i*8,23,8,1,18-i*4,'stone')
-        box(66,81,22,7,1,7,'stone')
+        box(8,9,83,12,1,14,'stone')
+        planting(20,24,12,9,1,15)
+        planting(79,24,12,9,1,15)
+        snowman()
+        garden_bench(53,75,33)
 
 
 def export(venue):

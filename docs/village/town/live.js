@@ -2,7 +2,7 @@ import {streetLights, buildingLights} from './festival.js?v=1';
 import {frontageReflections} from './reflections.js?v=2';
 import {pathLanterns} from './path-lanterns.js?v=1';
 import {villageHistory} from './history.js?v=1';
-import {endingShot, frameCamera, drawSky, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=6';
+import {endingShot, frameCamera, drawSky, drawRisingStar, filmDuration, replayEnd} from './ending.js?v=7';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -102,7 +102,7 @@ function change(key, value, play = false) {
   if (key === 'gifts') {
     giftFrom = giftLightAt(now);
     stormFrom = stormAt(now);
-    burstStart = value>old ? now : -Infinity;
+    burstStart = play && value>old ? now : -Infinity;
   }
   state[key] = value;
   refreshControls();
@@ -163,15 +163,38 @@ function giftLightAt(t) {
   const rise = giftFrom + (.86-giftFrom)*ease(age/480);
   return rise*(1-clamp((age-3100)/2400));
 }
-function drawTree(t,climb,power,film) {
-  if (!power) return;
-  const [x,y]=town.tree, sy=town.star[1];
+// The exported ornament list follows the garlands from the lowest branch upward.
+function litOrnaments(gifts) {
+  if (gifts <= 0) return 0;
+  const progress = clamp((gifts-1)/149);
+  return 3 + Math.floor((town.ornaments.length-3)*progress);
+}
+let litTreePatch, previousLitCount;
+function treeUplight(count) {
+  if (count === previousLitCount) return litTreePatch;
+  const base = images['tree-glow'];
+  litTreePatch ??= document.createElement('canvas');
+  litTreePatch.width = base.width;
+  litTreePatch.height = base.height;
+  const brush = litTreePatch.getContext('2d');
+  brush.drawImage(base,0,0);
+  // Feather the top edge just above the highest bulb that has been switched on.
+  const highest = Math.min(...town.ornaments.slice(0,count).map(p => p[1]));
+  const top = highest-town.treeGlowOrigin[1];
+  const mask = brush.createLinearGradient(0,top-10,0,top+3);
+  mask.addColorStop(0,'transparent'); mask.addColorStop(1,'white');
+  brush.globalCompositeOperation='destination-in';
+  brush.fillStyle=mask;brush.fillRect(0,0,base.width,base.height);
+  brush.globalCompositeOperation='source-over';
+  previousLitCount=count;
+  return litTreePatch;
+}
+function drawTree(t,count,power,film) {
+  if (!count) return;
   ctx.globalAlpha=power;
-  radial(x,y-(y-sy)*.45,(y-sy)*.33,(y-sy)*.58,[[0,'#ffdf853e'],[.55,'#ffba4e26'],[1,'#ffbb4400']]);
-  let index=0;
   const shimmer = !motion.matches && !film && t-burstStart<5500;
-  for(const [px,py] of town.ornaments) {
-    if (climb > 0 && (y-py)/(y-sy) > climb+.025) continue;
+  for(let index=0; index<count; index++) {
+    const [px,py] = town.ornaments[index];
     const wave=shimmer ? Math.max(0,Math.sin((t-burstStart)*.004+index*2.4))**5 : 0;
     const r=5.4+wave*4;
     radial(px,py,r,r,[[0,'#fff9d9'],[.30,'#ffd674d9'],[1,'#ffbd4900']]);
@@ -181,12 +204,6 @@ function drawTree(t,climb,power,film) {
       ctx.moveTo(px-3.8*wave,py);ctx.lineTo(px+3.8*wave,py);
       ctx.moveTo(px,py-5*wave);ctx.lineTo(px,py+5*wave);ctx.stroke();
     }
-    index++;
-  }
-  if(climb>.87 && climb<1){
-    const f=clamp((climb-.87)/.13);
-    ctx.strokeStyle='rgba(255,230,166,'+(1-f)*.85+')';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(x,y,5+f*170,3+f*78,0,0,Math.PI*2);ctx.stroke();
   }
   ctx.globalAlpha=1;
 }
@@ -242,7 +259,7 @@ function settledFrames(depth) {
   }
   return winterFrames;
 }
-let filmStorm = 0;
+let filmStorm = 0, filmSnow = 0;
 function paint(t) {
   const film = state.ending > 0;
   stage.classList.toggle('in-ending',film);
@@ -252,6 +269,7 @@ function paint(t) {
   const pulse = scene.growing === 'gifts' ? Math.sin(Math.PI*scene.phase) : 0;
   filmStorm = motion.matches ? 0 : pulse*.8;
   const depth = clamp(Math.round(scene.gifts)/150);
+  filmSnow = depth * (1 - clamp(shot.flight/.25));
   const settledScene = settledFrames(depth);
   ctx.save();
   frameCamera(ctx,shot,W,H);
@@ -262,12 +280,13 @@ function paint(t) {
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
-  const treePower=Math.max(film ? pulse*.8 : giftLightAt(t),shot.climb);
-  if(treePower){
+  const count = litOrnaments(scene.gifts);
+  const treePower = Math.max(.62, film ? pulse*.9 : giftLightAt(t));
+  if(count){
     ctx.save();
     ctx.globalAlpha=treePower;
     ctx.globalCompositeOperation='lighter';
-    ctx.drawImage(images['tree-glow'],...town.treeGlowOrigin);
+    ctx.drawImage(treeUplight(count),...town.treeGlowOrigin);
     ctx.restore();
   }
   showCredits(shot.credits);
@@ -301,7 +320,7 @@ function paint(t) {
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
   }
-  drawTree(t,shot.climb,treePower,film);
+  drawTree(t,count,treePower,film);
   drawSky(ctx,shot,W,H);
   drawRisingStar(ctx,shot);
   ctx.restore();
@@ -336,9 +355,36 @@ function stormAt(t){
   if(!state.gifts || age>=5.8 || motion.matches)return 0;
   return (stormFrom+(1-stormFrom)*ease(age/.68))*(1-ease((age-3.1)/2.7));
 }
+// A separate sparse layer has no haze, camera blur or foreground storm flakes.
+const driftingFlakes = Array.from({length:96}, (_,i) => {
+  const fraction = n => n - Math.floor(n);
+  return {x:W*fraction(i*.61803399+.23), y:H*fraction(i*.75487767+.41),
+          speed:14+18*fraction(i*.41421356), radius:.9+1.4*fraction(i*.32471796)};
+});
+function drawDrift(t, amount) {
+  const count = Math.ceil(8 + 88*amount);
+  const seconds = t/1000;
+  weather.fillStyle = 'rgba(255,246,229,.62)';
+  weather.beginPath();
+  for (let i=0; i<count; i++) {
+    const flake = driftingFlakes[i];
+    const x = (flake.x + seconds*5 + 8*Math.sin(seconds*.29+i) + W) % W;
+    const y = (flake.y + seconds*flake.speed) % H;
+    weather.moveTo(x+flake.radius,y);
+    weather.arc(x,y,flake.radius,0,Math.PI*2);
+  }
+  weather.fill();
+}
+let lastDriftFrame = -Infinity;
 function snowfall(t) {
   const storm=state.ending ? filmStorm : stormAt(t);
-  if(storm || lastWeather) weather.clearRect(0,0,W,H);
+  const drift = motion.matches ? 0 : state.ending ? filmSnow : clamp(state.gifts/150);
+  if(drift && !storm && !canvas.style.filter && t-lastDriftFrame<40) return true;
+  if(storm || drift || lastWeather) weather.clearRect(0,0,W,H);
+  if(drift) {
+    drawDrift(t,drift);
+    lastDriftFrame=t;
+  }
   if(storm){
     snowSheets ??= [snowSheet(568,240,.85,2.6,74),snowSheet(668,160,2.3,5.6,310),snowSheet(825,77,5.4,11.5,940)];
     const seconds=t/1000;
@@ -357,7 +403,7 @@ function snowfall(t) {
   }else if(lastWeather){
     canvas.style.filter='';
   }
-  lastWeather=Boolean(storm);
+  lastWeather=Boolean(storm || drift);
   return lastWeather;
 }
 function schedule(){if(town && !frame)frame=requestAnimationFrame(tick);}
@@ -388,7 +434,7 @@ byId('play-ending').onclick = () => change('ending', state.ending === 100 ? 0 : 
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
 for(const button of document.querySelectorAll('[data-increment]')) {
   const key = button.dataset.increment;
-  button.onclick = () => change(key, state[key]+1);
+  button.onclick = () => change(key, state[key]+1, true);
 }
 async function start(){
   const loadJSON = name => fetch('layers/'+name+'.json'+version).then(response => {

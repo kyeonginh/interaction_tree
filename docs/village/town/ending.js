@@ -83,15 +83,6 @@ export function drawRisingStar(ctx, shot) {
   ctx.translate(x,y);
   ctx.globalAlpha = light;
 
-  // A handful of ember-sized lights peel off behind the moving star.
-  const tail = smooth(part(flight,0,.35));
-  for (let i=0; i<7 && tail>0; i++) {
-    const lag = (i+1)/7;
-    const dx = Math.sin(i*2.4+flight*6)*lag*9*tail;
-    const dy = (4+lag*32)*tail;
-    ctx.fillStyle = 'rgba(255,203,120,'+(.76-.5*lag)*tail+')';
-    ctx.beginPath(); ctx.arc(dx,dy,1.35-lag*.65,0,Math.PI*2); ctx.fill();
-  }
   const radius = size*2.1;
   const halo = ctx.createRadialGradient(0,0,0,0,0,radius);
   halo.addColorStop(0,'#ffcf844a');

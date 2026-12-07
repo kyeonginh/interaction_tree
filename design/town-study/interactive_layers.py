@@ -145,3 +145,8 @@ def bake(town, admissions, windows, festive_bulbs, glow):
         material.node_tree.links.new(clear.outputs[0], output.inputs['Surface'])
     render('buildings', 0)
     render('buildings-snow', 1)
+    from garden_lights import light_garden_displays
+    for obj, guest in zip(buildings, admissions):
+        obj.hide_render = 'garden' not in guest['venue']
+    light_garden_displays(town, buildings, admissions)
+    render('gardens-lit', 0)

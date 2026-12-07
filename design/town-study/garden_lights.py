@@ -144,27 +144,23 @@ def garden_ornament(key):
                 if i % 4 == 0:
                     bead(point - up * 0.014, 0.030, 2 if i % 8 else 4)
             tube(ring, 0.013, 4, True)
-    elif key == "pine-garden-2":
-        post(0.13, -0.19, 0.38)
-        star((0.13, -0.19, 0.50), 0.228, 4)
-        star((0.13, -0.19, 0.50), 0.143, 2)
     elif key == "berry-garden-1":
         for x, y, h, r, phase in (
-            (-0.25, -0.19, 0.29, 0.15, 0.35),
-            (-0.11, 0.06, 0.54, 0.205, 0.03),
-            (0.18, -0.10, 0.36, 0.17, 0.46),
+            (-0.24, -0.19, 0.34, 0.22, 0.35),
+            (-0.08, 0.06, 0.59, 0.28, 0.03),
+            (0.22, -0.13, 0.39, 0.21, 0.46),
             (0.30, 0.17, 0.47, 0.11, 0.25),
         ):
             poinsettia(x, y, h, r, phase)
     elif key == "berry-garden-2":
-        center = Vector((0.025, -0.08, 0.48))
+        center = Vector((0.025, -0.05, 0.51))
         post(center.x, center.y, 0.26)
         ring = []
         for i in range(36):
             a = tau * i / 36
             radial = across * cos(a) + up * sin(a)
             tangent = -across * sin(a) + up * cos(a)
-            p = center + 0.246 * radial
+            p = center + 0.33 * radial
             ring.append(p)
             # Overlapping, tapered sprays preserve an evergreen silhouette in daylight.
             for sign in (-1, 1):
@@ -183,7 +179,7 @@ def garden_ornament(key):
             elif i % 3 == 0:
                 bead(p + normal * 0.046, 0.017, 4)
         tube(ring, 0.040, 1, True)
-        knot = center + up * 0.245 + normal * 0.075
+        knot = center + up * 0.33 + normal * 0.075
         for sign in (-1, 1):
             axis = across * sign
             loop = [
@@ -201,23 +197,15 @@ def garden_ornament(key):
             )
         bead(knot, 0.032, 2)
     elif key == "birch-garden-1":
-        ends = [Vector((-0.35, 0.15, 0.60)), Vector((0.27, 0.17, 0.58))]
-        anchors = ends
-        ends = [p + Vector((0, -0.19, -0.022)) for p in anchors]
-        for root, end in zip(anchors, ends):
-            tube([root, end], 0.012, 0)
-        wire = [ends[0].lerp(ends[1], i / 12) - up * 0.055 * sin(pi * i / 12) for i in range(13)]
-        tube(wire, 0.009, 0)
-        for i, r, drop in ((2, 0.083, 0.04), (6, 0.13, 0.06), (11, 0.089, 0.04)):
-            p = wire[i]
-            tube([p, p - up * drop], 0.007, 0)
-            star(p - up * (drop + r), r, 5 if i != 6 else 4)
+        wire = [Vector((-.33+i*.055, .01, .71-.07*sin(pi*i/12))) for i in range(13)]
+        tube(wire, .009, 0)
+        star(wire[6]-up*.14, .14, 4)
     elif key == "birch-garden-2":
         # Downward bells lean over the forecourt like a bank of snowdrops.
-        for x, y, h, r in (
-            (-0.26, -0.18, 0.36, 0.078),
-            (-0.06, -0.01, 0.55, 0.105),
-            (0.18, -0.13, 0.43, 0.083),
+        for x, y, h, r, glass in (
+            (-0.26, -0.18, 0.48, 0.12, 9),
+            (-0.06, -0.01, 0.65, 0.15, 5),
+            (0.18, -0.13, 0.51, 0.12, 8),
         ):
             arc = [
                 Vector((x - 0.045, y, 0.02)),
@@ -243,51 +231,34 @@ def garden_ornament(key):
                         for k in range(12)
                     ]
                 )
-            rings(rows, 5)
+            rings(rows, glass)
             bead(cap - up * 0.14, r * 0.40, 4)
-    elif key == "stone-garden-1":
-        for x, y, h, r in (
-            (-0.26, -0.15, 0.21, 0.10),
-            (-0.08, 0.02, 0.34, 0.12),
-            (0.18, -0.10, 0.25, 0.092),
-        ):
-
-            def rim(radius, z):
-                return [
-                    Vector((x + radius * cos(k * tau / 8), y + radius * sin(k * tau / 8), z))
-                    for k in range(8)
-                ]
-
-            rings(
-                [
-                    rim(r * 0.83, 0.022),
-                    rim(r * 0.94, h * 0.72),
-                    rim(r, h),
-                    rim(r * 0.74, h),
-                    rim(r * 0.59, h * 0.60),
-                ],
-                6,
-            )
-            rings([rim(r * 0.95, h * 0.74), rim(r * 0.97, h * 0.88)], 4, False)
-            bead((x, y, h + 0.014), r * 0.56, 4)
-            bead((x, y, h + 0.08), r * 0.27, 5)
-    else:  # Crescent over the stepped stone garden, open to the street.
-        post(0.045, -0.16, 0.38)
-        center = Vector((0.04, -0.16, 0.53))
-        outline = []
-        for i in range(29):
-            a = (55 + i * 250 / 28) * pi / 180
-            outline.append((0.245 * cos(a), 0.245 * sin(a)))
-        for i in range(1, 21):
-            t = i / 21
-            outline.append(
-                (
-                    0.245 * cos(55 * pi / 180) - 0.22 * sin(t * pi),
-                    0.245 * sin(55 * pi / 180) * (2 * t - 1),
-                )
-            )
-        contour = [center + across * x + up * z for x, z in outline]
-        rings([[p - normal * 0.022 for p in contour], [p + normal * 0.022 for p in contour]], 4)
-        star(center + 0.15 * across + up * 0.04, 0.067, 5)
-    roles = ("brass", "leaves", "berryglass", "petals", "goldglass", "ivoryglass", "candle", "ribbon")
+    elif key == "stone-garden-2":
+        post(.33,-.32,.29)
+        bead((.33,-.32,.34),.058,4)
+    roles = ("brass", "leaves", "berryglass", "petals", "goldglass", "ivoryglass", "candle", "ribbon", "jadeglass", "roseglass")
     return vertices, faces, [roles[i] for i in slots]
+
+
+def light_garden_displays(town, objects, admissions):
+    """Expose the garden furnishings and glass together for the purchase-light layer."""
+    import bpy
+
+    for material in bpy.data.materials:
+        role = material.name.split('.')[0]
+        if role not in town.garden_bulbs or not material.use_nodes:
+            continue
+        color, strength = town.garden_bulbs[role]
+        shader = material.node_tree.nodes['Principled BSDF']
+        shader.inputs['Emission Strength'].default_value = strength * .32
+        shader.inputs['Emission Color'].default_value = town.color(color)
+    for obj, guest in zip(objects, admissions):
+        if 'garden' not in guest['venue']:
+            continue
+        light = bpy.data.lights.new('정원 좌석과 산책로 조명', 'POINT')
+        light.energy = 9
+        light.color = (1, .71, .42)
+        light.shadow_soft_size = .36
+        fixture = bpy.data.objects.new(light.name, light)
+        town.scene.collection.objects.link(fixture)
+        fixture.location = obj.location + obj.rotation_euler.to_matrix() @ Vector((.12, -.45, .87))
