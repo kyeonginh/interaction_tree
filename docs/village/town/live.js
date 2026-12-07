@@ -197,7 +197,7 @@ let previousDepth = -1;
 function settledFrames(depth) {
   if (!depth) return images;
   if (depth !== previousDepth) {
-    for (const name of ['ground','buildings','building-glow']) {
+    for (const name of ['ground','buildings','shop-light']) {
       const base = images[name];
       let sheet = winterFrames[name];
       if (!sheet) {
@@ -209,7 +209,7 @@ function settledFrames(depth) {
       const brush = sheet.getContext('2d');
       brush.clearRect(0, 0, sheet.width, sheet.height);
       brush.drawImage(base, 0, 0);
-      if (name === 'building-glow') {
+      if (name === 'shop-light') {
         brush.save();
         brush.globalCompositeOperation = 'lighter';
         brush.globalAlpha = .82*depth;
@@ -296,7 +296,7 @@ function paint(t) {
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15,6,0,0,Math.PI*2);ctx.fill();
     const params=[(b.index%town.columns)*tile,Math.floor(b.index/town.columns)*tile,tile,tile,x-tile/2,y-67-drop,tile,tile];
     ctx.drawImage(settledScene.buildings,...params);
-    buildingLights(ctx,settledScene['building-glow'],b,params,sales,drop);
+    buildingLights(ctx,settledScene['shop-light'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
@@ -397,7 +397,7 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','snow-window-glow','tree-glow','shop-details','pavement'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);

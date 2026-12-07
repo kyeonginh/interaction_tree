@@ -21,7 +21,10 @@ PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C5
                planter=base['planter'], ribbon=base['ribbon'], grass='507968', path='CAA990',
                brass='9C714A', leaves='33685A', berryglass='D45B58', petals='D42732',
                goldglass='E0B771', ivoryglass='E5D5B5', candle='D4AB88',
-               chili_sauce='E43616', rice_cake='FFC68D')
+               chili_sauce='E43616', rice_cake='FFC68D',
+               book_cover='843D39', book_paper='E5CAA0', book_fold='714C36', bookmark='B7423A',
+               tray='544039', batter='EAB164', sear='94522F', skewer='D8AB75',
+               broth='93613A', sauce='CB492D', tteok='FFE0A0')
 vertices, faces, slots = [], [], []
 materials = {}
 
@@ -149,6 +152,65 @@ def stalls(kind,form):
         for x,y in [(37,58),(49,49),(49,72),(62,61)]:
             oval(x,y,30,7,6,2,'food')
         rod((62,61,31),(62,61,33),5,'trim');rod((62,61,33),(62,61,39),1.3)
+
+
+def counter_display(kind):
+    """One raised serving tray at the street side of the awning."""
+    box(10, 49, 80, 35, 27, 8, 'tray')
+    if kind == 'tteokbokki':
+        box(12, 50, 76, 32, 35, 2.5, 'sauce')
+        for x, y, tilt in [(20, 58, 5), (49, 58, -4), (29, 73, -4), (63, 73, -5)]:
+            rod((x, y, 40), (x+17, y+tilt, 40), 3.8, 'tteok', 10)
+    elif kind == 'bungeoppang':
+        # A large, street-facing fish. Raise the far edge of its griddle so the
+        # forked tail and stamped eye remain visible from the overhead camera.
+        start = len(vertices)
+        oval(45, 67, 42, 22, 10, 5.5, 'batter')
+        slab([(59,67),(77,55),(73,66),(80,76)], 41, 3, 'batter')
+        oval(32, 65, 46.1, 2.1, 1.9, .9, 'sear')
+        for x in (44, 51):
+            rod((x-3,62,46.3),(x+2,71,46.5),1.2,'sear')
+        for i in range(start, len(vertices)):
+            x, y, z = vertices[i]
+            vertices[i] = x, y, z + .55*(y+.22)
+    elif kind == 'eomuk':
+        box(12, 51, 76, 31, 35, 1, 'broth')
+        for x, y in [(24, 62), (48, 67), (72, 64)]:
+            rod((x, y, 36), (x+5, y-5, 71), 1.8, 'skewer')
+            for k in range(3):
+                oval(x+2+(k%2)*3, y-1, 40+k*6, 8.4-k*.5, 4.8, 4, 'batter')
+    else:
+        for x, y in [(31, 62), (65, 68)]:
+            oval(x, y, 38, 15, 12, 4.6, 'batter')
+            oval(x-1, y, 41.9, 9, 6.8, 1.1, 'sear')
+            oval(x+3, y-2, 42.8, 3, 1.7, .5, 'batter')
+
+
+def rooftop_book(form):
+    """An open hardback on a low saddle, with a visible cover on both sides."""
+    base = 80 if form == 1 else 73
+    box(36, 29, 28, 22, base-22, 23, 'book_fold')
+    for x0, x1, z0, z1, y0, y1 in [
+        (13, 50, 6, 0, 49, 38), (50, 87, 0, 6, 38, 49)
+    ]:
+        # The page block tips upward so it is legible from the wall camera.
+        def leaf(inset, gap, offset, thickness, material):
+            xa, xb = x0+inset, x1-inset
+            za, zb = base+z0+gap, base+z1+gap
+            front = [(xa,y0+offset,za),(xb,y1+offset,zb),
+                     (xb,y1-13+offset,zb+38-2*gap),(xa,y0-13+offset,za+38-2*gap)]
+            loft(front, [(x,y+thickness,z) for x,y,z in front], material)
+        leaf(0, 0, -4, 3, 'book_cover')
+        leaf(1.8, 2, 0, 4.5, 'book_paper')
+        # Two short printed lines follow the slope of each open page.
+        def page_point(t, height):
+            return (x0+(x1-x0)*t, y0+(y1-y0)*t + 5 - 13*height/38,
+                    base+z0+(z1-z0)*t+height)
+        for h, end in [(25,.78),(17,.62)]:
+            rod(page_point(.22,h), page_point(end,h), 1.05, 'book_fold')
+    rod((50,40,base+1),(50,27,base+37),1.6,'book_fold')
+    surface([(61,44,base+3),(67,46,base+4),(67,47,base-5),(64,46,base-2),
+             (61,45,base-5)], [(0,1,2,3,4)], 'bookmark')
 
 
 def bakery(form):
@@ -337,6 +399,10 @@ def export(venue):
     make={'노점':stalls,'동네 상점':shops,'겨울 가정집':houses,'겨울 정원':gardens}[venue['category']]
     box(0,0,100,100,-1,1,'ground')
     make(kind,int(form))
+    if kind == 'bookstore':
+        rooftop_book(int(form))
+    if venue['category'] == '노점':
+        counter_display(kind)
     if venue['category'] == '겨울 정원':
         extra, polygons, roles = garden_ornament(venue['id'])
         offset = len(vertices)
@@ -369,5 +435,7 @@ for name,color in PALETTE.items():
     mat.diffuse_color=(*linear,1)
     mat.roughness=1
     materials[name]=mat
+selected = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
 for venue in manifest['venues']:
-    export(venue)
+    if not selected or venue['id'] in selected:
+        export(venue)

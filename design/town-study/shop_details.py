@@ -13,6 +13,8 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2] / 'docs/village'
 LAYERS = ROOT / 'town/layers'
+DISPLAY_ROLES = {'book_cover', 'book_paper', 'book_fold', 'bookmark', 'tray', 'batter',
+                 'sear', 'skewer', 'broth', 'sauce', 'tteok'}
 STALLS = ('bungeoppang', 'eomuk', 'tteokbokki', 'hotteok')
 
 
@@ -46,6 +48,14 @@ def project_masks(venue, mesh, front, basis, tile):
     back = np.linalg.inv(view)
     ray = Vector(-back[:, 2]).normalized()
     tree = BVHTree.FromPolygons(verts.tolist(), faces)
+    pigments = {}
+    for material in mesh.materials:
+        role = material.name.split('.')[0]
+        if role in DISPLAY_ROLES:
+            color = np.array(material.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3])
+            pigments[role] = 255*(1.055*color**(1/2.4)-.055)
+    display = np.zeros((tile*2, tile*2, 4), dtype=np.uint8)
+    lamp = Vector((-.28, -.52, .81)).normalized()
     masks = np.zeros((tile*2, tile*2, 4), dtype=np.uint8)
     for row in range(tile*2):
         for col in range(tile*2):
@@ -54,6 +64,10 @@ def project_masks(venue, mesh, front, basis, tile):
             if face is None:
                 continue
             role = roles[face]
+            if role in pigments:
+                diffuse = .58 + .42*max(normal.dot(lamp), 0)
+                display[row, col, :3] = pigments[role] * diffuse
+                display[row, col, 3] = 255
             detail = detail_at(venue, role, pt, normal)
             # The open-book canopy folds near x=49 in the 100-unit model.
             binding = venue.startswith('bookstore') and abs(pt.x + .01) < .034
@@ -64,7 +78,7 @@ def project_masks(venue, mesh, front, basis, tile):
                                255*((role == 'ink' or binding) and venue.startswith(('record-shop', 'bookstore'))
                                     and detail))
     return [Image.fromarray(mask).resize((tile,tile), Image.Resampling.BOX)
-            for mask in masks.transpose(2, 0, 1)]
+            for mask in masks.transpose(2, 0, 1)] + [Image.fromarray(display).resize((tile,tile), Image.Resampling.BOX)]
 
 
 def bake():
@@ -80,6 +94,7 @@ def bake():
     paper = Image.new('L', dry.size)
     ink = Image.new('L', dry.size)
     storefronts = Image.new('L', dry.size)
+    display = Image.new('RGBA', dry.size)
     meshes, stamps = {}, {}
     tile, columns = scene['tile'], scene['columns']
     for i, building in enumerate(scene['buildings']):
@@ -94,7 +109,7 @@ def bake():
             stamps[key] = project_masks(venue, meshes[venue], key[1], basis, tile)
         origin = (i%columns*tile, i//columns*tile)
         storefronts.paste(255, (*origin, origin[0]+tile, origin[1]+tile))
-        for atlas, stamp in zip((detail, glass, paper, ink), stamps[key]):
+        for atlas, stamp in zip((detail, glass, paper, ink, display), stamps[key]):
             atlas.paste(stamp, origin)
 
     # Thin snow can cling to the lip; retain the underlying colour and silhouette.
@@ -111,6 +126,10 @@ def bake():
     printed[:, :, :3] = rgb.round()
     dry = Image.fromarray(printed)
     dry.putalpha(Image.fromarray(alpha.astype('uint8')))
+    display_pixels = np.asarray(display)
+    night = display_pixels.copy()
+    night[:, :, :3] = display_pixels[:, :, :3]*.38
+    dry.alpha_composite(Image.fromarray(night))
     dry.save(LAYERS/'shop-details.webp', lossless=True, method=6)
 
     # Tint the existing window exposure, preserving pane divisions and spill falloff.
@@ -126,7 +145,11 @@ def bake():
     rgb[:, :, 1] = np.minimum(rgb[:, :, 1], level*(1-.16*weight))
     rgb[:, :, 2] = np.maximum(rgb[:, :, 2], level*.64*weight)
     glow[:, :, :3] = np.clip(rgb.round(), 0, 255)
-    Image.fromarray(glow).save(LAYERS/'building-glow.webp', lossless=True, method=6)
+    lit = Image.fromarray(glow)
+    bounce = display_pixels.copy()
+    bounce[:, :, :3] = display_pixels[:, :, :3]*.53
+    lit.alpha_composite(Image.fromarray(bounce))
+    lit.save(LAYERS/'shop-light.webp', lossless=True, method=6)
 
 
 if __name__ == '__main__':
