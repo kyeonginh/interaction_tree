@@ -64,8 +64,24 @@ def check(url):
         page.get_by_role('button', name='구매 장면으로').tap()
         expect(page.locator('#credits')).to_be_hidden()
         expect(sales).to_have_value('400')
+        # This crop contains only the northwest woodland. A flash on the
+        # central tree must not be enough to pass the settled snow check.
+        woods = [0, 30, 420, 168]
+        gifts = page.locator('#gifts')
+        bare = snapshot(canvas, woods)
         page.get_by_role('button', name='기부 +1회').tap()
         expect(page.locator('#gifts-value')).to_have_text('1회')
+        for count in (75, 150, 0):
+            gifts.fill(str(count))
+            page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            forest = snapshot(canvas, woods)
+            if count == 75:
+                halfway = forest
+                assert halfway != bare
+            elif count == 150:
+                assert forest not in (bare, halfway)
+            else:
+                assert forest == bare, 'Moving back to zero should clear the forest'
         page.locator('#reset').tap()
         expect(sales).to_have_value('0')
         expect(sales).to_have_attribute('max', '400')

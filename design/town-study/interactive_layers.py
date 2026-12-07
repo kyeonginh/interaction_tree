@@ -74,7 +74,10 @@ def bake(town, admissions, windows, festive_bulbs, glow):
     passes = next(n for n in nodes if n.type == 'R_LAYERS')
     scene.node_tree.links.new(passes.outputs['IndexOB'], mask.inputs[0])
     scene.node_tree.links.new(mask.outputs[0], output)
+    scene.objects["숲 비탈과 들판"].pass_index = 2
     render('pavement', 0)
+    mask.index = 2
+    render('woodland-floor', 0)
     scene.node_tree.links.new(original, output)
     nodes.remove(mask)
     render('ground', 0)

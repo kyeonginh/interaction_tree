@@ -187,11 +187,38 @@ function drawTree(t,finale,power) {
   }
   ctx.globalAlpha=1;
 }
+// Composite the fixed-camera snow once per depth. Flurries, lighting and
+// falling buildings can then reuse the same backdrop and sprite atlas.
+const winterFrames = {};
+let previousDepth = -1;
+function settledFrames(depth) {
+  if (!depth) return images;
+  if (depth !== previousDepth) {
+    for (const name of ['ground','buildings']) {
+      const base = images[name];
+      let sheet = winterFrames[name];
+      if (!sheet) {
+        sheet = document.createElement('canvas');
+        sheet.width = base.width;
+        sheet.height = base.height;
+        winterFrames[name] = sheet;
+      }
+      const brush = sheet.getContext('2d');
+      brush.clearRect(0, 0, sheet.width, sheet.height);
+      brush.drawImage(base, 0, 0);
+      brush.globalAlpha = clamp(depth/.72);
+      brush.drawImage(images[name+'-dusting'], 0, 0);
+      brush.globalAlpha = clamp((depth-.40)/.60);
+      brush.drawImage(images[name+'-deep'], 0, 0);
+      brush.globalAlpha = 1;
+    }
+    previousDepth = depth;
+  }
+  return winterFrames;
+}
 function paint(t) {
-  const progress = clamp(state.gifts/150);
-  const snow = progress ? .015+.76*progress*(1.65-.65*progress) : 0;
-  ctx.drawImage(images.ground,0,0);
-  if(snow){ctx.globalAlpha=snow;ctx.drawImage(images['ground-snow'],0,0);ctx.globalAlpha=1;}
+  const settledScene = settledFrames(clamp(state.gifts/150));
+  ctx.drawImage(settledScene.ground,0,0);
   const finale=endingAt(t)/100;
   const sales = Math.max(salesAt(t), purchaseLimit * ease(finale/.77));
   let settled = state.guests;
@@ -223,8 +250,7 @@ function paint(t) {
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15,6,0,0,Math.PI*2);ctx.fill();
     const params=[(b.index%town.columns)*tile,Math.floor(b.index/town.columns)*tile,tile,tile,x-tile/2,y-67-drop,tile,tile];
-    ctx.drawImage(images.buildings,...params);
-    if(snow){ctx.globalAlpha=snow;ctx.drawImage(images['buildings-snow'],...params);ctx.globalAlpha=1;}
+    ctx.drawImage(settledScene.buildings,...params);
     buildingLights(ctx,images['building-glow'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
@@ -322,7 +348,7 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-snow','buildings','buildings-snow','building-glow','tree-glow','pavement'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','building-glow','tree-glow','pavement'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);

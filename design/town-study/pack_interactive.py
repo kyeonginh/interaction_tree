@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+from settled_snow import snow_layers
+
 
 def walking_surface(layout, pavement):
     """Project a soft strip along connected lanes, excluding the open square."""
@@ -59,6 +61,9 @@ def pack(source, destination):
     with Image.open(source / 'pavement.png') as pavement:
         alpha = pavement.convert('L').point(lambda value: round(value / 17) * 17)
     walkway = walking_surface(layout, alpha)
+    with Image.open(source / 'woodland-floor.png') as floor:
+        woodland = np.asarray(floor.convert('L'), dtype=np.float32)/255
+    dry_frames = {}
     for name in ('ground', 'ground-snow', 'buildings', 'buildings-snow'):
         path = source / (name + '.png')
         denoised = source / (name + '-clean.png')
@@ -71,7 +76,14 @@ def pack(source, destination):
             ground_mask = walkway if name.startswith('ground') else None
             strength = .13 if name == 'ground-snow' else .18
             graded = charcoal_night(graded, ground_mask, strength)
-            graded.save(destination / (name + '.webp'), quality=90, method=6)
+            base = name.removesuffix('-snow')
+            if name == base:
+                dry_frames[base] = graded
+                graded.save(destination / (name + '.webp'), quality=90, method=6)
+            else:
+                for depth, layer in snow_layers(dry_frames.pop(base), graded,
+                                                woodland if base == 'ground' else None, walkway):
+                    layer.save(destination / f'{base}-{depth}.webp', quality=92, method=6)
     receiver = Image.new('LA', alpha.size, (255, 0))
     receiver.putalpha(alpha)
     receiver.save(destination / 'pavement.png', optimize=True)
