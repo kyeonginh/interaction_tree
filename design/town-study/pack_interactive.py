@@ -3,12 +3,62 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+
+def walking_surface(layout, pavement):
+    """Project a soft strip along connected lanes, excluding the open square."""
+    cells = {tuple(road['cell']): road['p'] for road in layout['roads']}
+    scale = 40
+    xmin = min(x for x, y in cells) - 1
+    ymin = min(y for x, y in cells) - 1
+    grid = Image.new('L', ((max(x for x, y in cells)-xmin+2)*scale,
+                           (max(y for x, y in cells)-ymin+2)*scale))
+    brush = ImageDraw.Draw(grid)
+    radius = 16
+    for x, y in cells:
+        if max(abs(x), abs(y)) < 3:
+            continue
+        px, py = (x-xmin)*scale, (y-ymin)*scale
+        brush.ellipse((px-radius, py-radius, px+radius, py+radius), fill=255)
+        for dx, dy in ((1, 0), (0, 1)):
+            other = (x+dx, y+dy)
+            if other in cells and max(map(abs, other)) >= 3:
+                brush.line((px, py, px+dx*scale, py+dy*scale), fill=255, width=2*radius+1)
+    origin = np.array(cells[0, 0])
+    axes = np.column_stack((cells[1, 0]-origin, cells[0, 1]-origin))
+    inverse = scale * np.linalg.inv(axes)
+    offset = -inverse @ origin - scale*np.array([xmin, ymin])
+    mapping = np.column_stack((inverse, offset)).ravel()
+    footprint = grid.filter(ImageFilter.GaussianBlur(3)).transform(
+        pavement.size, Image.Transform.AFFINE, mapping, Image.Resampling.BILINEAR)
+    return np.asarray(ImageChops.multiply(footprint, pavement), dtype=np.float32)/255
+
+
+def charcoal_night(frame, walkway=None, darkening=0):
+    pixels = np.asarray(frame, dtype=np.float32)
+    r, g, b = pixels[:, :, :3].transpose(2, 0, 1)
+    luma = .2126*r + .7152*g + .0722*b
+    cool = np.clip((b-r+6)/15, 0, 1) * np.clip((b-g+8)/12, 0, 1)
+    tone = np.clip((luma-24)/40, 0, 1)
+    chroma = np.clip((np.maximum(g, b)-r-14)/22, 0, 1)
+    target = np.stack((luma-2+8*tone-8*chroma, luma+1+2*chroma,
+                       luma-2-5*tone+4*chroma), axis=-1)
+    rgb = pixels[:, :, :3] + (target-pixels[:, :, :3])*cool[:, :, None]
+    if walkway is not None:
+        rgb *= (1-darkening*walkway[:, :, None])
+    result = Image.fromarray(np.clip(rgb.round(), 0, 255).astype('uint8'))
+    result.putalpha(frame.getchannel('A'))
+    return result
 
 
 def pack(source, destination):
     layout = json.loads((source / 'scene.json').read_text())
     destination.mkdir(parents=True, exist_ok=True)
+    with Image.open(source / 'pavement.png') as pavement:
+        alpha = pavement.convert('L').point(lambda value: round(value / 17) * 17)
+    walkway = walking_surface(layout, alpha)
     for name in ('ground', 'ground-snow', 'buildings', 'buildings-snow'):
         path = source / (name + '.png')
         denoised = source / (name + '-clean.png')
@@ -18,12 +68,13 @@ def pack(source, destination):
             r, g, b, a = frame.convert('RGBA').split()
             graded = Image.merge('RGBA', (r.point(lambda n: round(.83*n)),
                                           g.point(lambda n: round(.90*n)), b, a))
+            ground_mask = walkway if name.startswith('ground') else None
+            strength = .13 if name == 'ground-snow' else .18
+            graded = charcoal_night(graded, ground_mask, strength)
             graded.save(destination / (name + '.webp'), quality=90, method=6)
-    with Image.open(source / 'pavement.png') as pavement:
-        alpha = pavement.convert('L').point(lambda value: round(value / 17) * 17)
-        receiver = Image.new('LA', alpha.size, (255, 0))
-        receiver.putalpha(alpha)
-        receiver.save(destination / 'pavement.png', optimize=True)
+    receiver = Image.new('LA', alpha.size, (255, 0))
+    receiver.putalpha(alpha)
+    receiver.save(destination / 'pavement.png', optimize=True)
     # Add only the tree lights' contribution over any snow depth.
     x, y = layout['tree']
     _, top = layout['star']
