@@ -72,7 +72,8 @@ def check(url):
         expect(sales).to_have_value('300')
         expect(add).to_be_disabled()
         sales.fill('200')
-        expect(add).to_be_enabled()
+        expect(sales).to_have_value('300')
+        expect(add).to_be_disabled()
         # Tap the physical right end of the range using phone coordinates.
         bounds = sales.bounding_box()
         page.touchscreen.tap(bounds['x'] + bounds['width'] - 1, bounds['y'] + bounds['height']/2)

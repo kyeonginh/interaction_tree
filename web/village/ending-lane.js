@@ -1,3 +1,4 @@
+import {residentModel} from './resident-model.js';
 // Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
 import {tiers,ornaments,garlands,bulbs} from '../../docs/village/town/tree-trimmings.js';
@@ -18,7 +19,7 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route,planters,bed,maskAtDepth) {
+export async function createLane(town,route,planters,bed,maskAtDepth,segments) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setSize(1024,576,false);
@@ -211,11 +212,32 @@ export async function createLane(town,route,planters,bed,maskAtDepth) {
     const tile=mesh(parent,patch,material,x,.014,z);
     tile.rotation.x=-Math.PI/2;tile.scale.set(w,d,1);return tile;
   }
+  const strips=segments.map(s=>({...s,center:world([s.x,s.y])})).filter(({center:[x,z]})=>
+    x>=route.at(0)[0]-4 && x<10 && z>=-9 && z<=16);
+  const spill=poolMat.clone();spill.opacity=.21;
+  const litStreet=new T.InstancedMesh(patch,spill,strips.length);
+  const stamp=new T.Object3D();
+  strips.forEach(({center:[x,z],transform},i)=>{
+    const along=world([transform[4]+transform[0],transform[5]+transform[1]]);
+    stamp.position.set(x,.009,z);stamp.scale.set(1.12,.67,1);
+    stamp.rotation.set(-Math.PI/2,-Math.atan2(along[1]-z,along[0]-x),0,'YXZ');
+    stamp.updateMatrix();litStreet.setMatrixAt(i,stamp.matrix);
+  });
+  scene.add(litStreet);
   const loader=new GLTFLoader(), cache=new Map();
   function model(url){
-    if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(g=>g.scene));
+    if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(g=>g.scene).catch(error=>{
+      cache.delete(url);throw error;
+    }));
     return cache.get(url);
   }
+  let figures,loadingFigures;
+  function loadResidents(){
+    loadingFigures??=Promise.all(['longpuffer','duffle'].map(name=>model('lane/'+name+'.glb')))
+      .then(models=>{figures=models;}).catch(error=>{loadingFigures=null;throw error;});
+    return loadingFigures;
+  }
+  const walkers=[];
   const buildings=[];
   const jobs=[];
   for(const [index,b] of town.buildings.entries()){
@@ -275,10 +297,11 @@ export async function createLane(town,route,planters,bed,maskAtDepth) {
   snow.frustumCulled=false;scene.add(snow);
   let lastDepth=-1;
   let signature='';
-  function draw(shot,state){
+  function draw(shot,state,residents){
     const key=[state.guests,state.sales,state.gifts].join('/');
     if(signature!==key){
       signature=key;
+      litStreet.count=strips.filter(s=>s.start<=state.sales).length;
       const snow=Math.min(1,state.gifts/150);
       if(snow!==lastDepth){
         const c=snowMap.image.getContext('2d');c.clearRect(0,0,128,128);
@@ -323,6 +346,24 @@ export async function createLane(town,route,planters,bed,maskAtDepth) {
     const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
     const [eyeX,eyeZ]=route.at(eyeDistance);
     camera.position.set(eyeX,.52,eyeZ);
+    for(const r of residents){
+      const nearby=Math.hypot(r.x-eyeX,r.z-eyeZ)<16;
+      if(!figures || (!nearby && !walkers[r.id]))continue;
+      if(!walkers[r.id]){
+        const walker=residentModel(figures[r.id%2],r.id);
+        const group=new T.Group();group.add(walker.obj);scene.add(group);
+        group.scale.setScalar(r.scale);
+        walkers[r.id]={...walker,group};
+      }
+      const {group,stride}=walkers[r.id];
+      group.visible=nearby;
+      if(group.visible){
+        group.position.set(r.x,.023+.008*Math.abs(r.swing),r.z);
+        group.rotation.y=Math.atan2(r.dx,r.dz);
+        stride(r.swing);
+      }
+    }
+    for(const w of walkers.slice(residents.length))if(w)w.group.visible=false;
     const target=route.at(Math.max(0,eyeDistance)+1.65);
     // Keep the ground-level light in the lower third through the final approach.
     camera.lookAt(target[0],.27+.40*approach,target[1]);
@@ -340,5 +381,5 @@ export async function createLane(town,route,planters,bed,maskAtDepth) {
 
   }
   await Promise.all(jobs);
-  return {draw,canvas:renderer.domElement};
+  return {draw,loadResidents,canvas:renderer.domElement};
 }

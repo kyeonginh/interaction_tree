@@ -80,6 +80,21 @@ def check(url):
             const t = Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2)));
             return Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
           }
+          const {streetPlan}=await import('./town-plan.js');
+          const {residentWalks}=await import('./residents.js');
+          const plan=streetPlan(town), walkers=residentWalks(town,route,plan);
+          for(const [sales,n] of [[49,0],[50,2],[59,2],[60,3],[100,7],[300,27]]){
+            walkers.setSales(sales,0);
+            for(let time=0;time<180000;time+=1250){
+              const crowd=walkers.poses(sales,time,false);
+              if(crowd.length!==n)throw Error('Resident threshold '+sales);
+              for(const r of crowd){
+                if(plan.stepAt(...r.p)>sales ||
+                   !streets.some(edge=>deviation([r.x,r.z],edge)<.002))
+                  throw Error('Resident left a lit street');
+              }
+            }
+          }
           let worst = 0;
           for (let i=0;i<=500;i++) {
             const p = route.at(route.total*i/500);
@@ -90,8 +105,10 @@ def check(url):
           return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1]),turns.length];
         }""")
         assert geometry[0] <= .005 and geometry[1] < .01 and geometry[2] >= 4, geometry
-        assert not page.evaluate(r"""performance.getEntriesByType('resource').some(
-            e=>/lane\/(duffle|longpuffer)\.glb/.test(e.name))""")
+        figures = page.evaluate("""performance.getEntriesByType('resource')
+            .filter(e=>e.name.endsWith('/duffle.glb') || e.name.endsWith('/longpuffer.glb'))
+            .map(e=>e.name.split('/').pop())""")
+        assert sorted(figures) == ['duffle.glb', 'longpuffer.glb'], figures
         seek.press('End')
         expect(page.locator('#ending-time')).to_have_text('0:38')
         seek.press('Home')
