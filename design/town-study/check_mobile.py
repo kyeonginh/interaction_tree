@@ -48,7 +48,7 @@ def check(url):
         page.locator('#guests').fill('400')
         sales = page.locator('#sales')
         add = page.get_by_role('button', name='구매 +1건')
-        expect(sales).to_have_attribute('max', '400')
+        expect(sales).to_have_attribute('max', '300')
         block = [740, 335, 340, 200]
         # This walking patch faces a first-purchase storefront in the fixed camera.
         paving = [894, 508, 5, 5]
@@ -62,21 +62,26 @@ def check(url):
         page.wait_for_timeout(100)
         assert snapshot(canvas, block) != before, 'First purchase should light the plaza block'
         assert snapshot(canvas, paving) != unlit_paving, 'Storefront light must reach the walking surface'
-        sales.fill('399')
+        sales.fill('299')
         add.tap()
-        expect(sales).to_have_value('400')
+        expect(sales).to_have_value('300')
         expect(add).to_be_disabled()
         sales.fill('200')
         expect(add).to_be_enabled()
         # Tap the physical right end of the range using phone coordinates.
         bounds = sales.bounding_box()
         page.touchscreen.tap(bounds['x'] + bounds['width'] - 1, bounds['y'] + bounds['height']/2)
-        expect(sales).to_have_value('400')
+        expect(sales).to_have_value('300')
         page.wait_for_timeout(100)
         settled = snapshot(canvas, block)
+        page.evaluate("""() => {
+          const key='winter-village.timeline.v1';
+          const rows=JSON.parse(sessionStorage.getItem(key));rows.push(['sales',400,Date.now()]);
+          sessionStorage.setItem(key,JSON.stringify(rows));
+        }""")
         page.reload()
         expect(page.locator('#loading')).to_be_hidden(timeout=30000)
-        expect(sales).to_have_value('400')
+        expect(sales).to_have_value('300')
         page.clock.install()
         play = page.get_by_role('button', name='엔딩 재생')
         pause = page.get_by_role('button', name='엔딩 일시정지')
@@ -91,14 +96,22 @@ def check(url):
         frozen = snapshot(canvas, block)
         page.clock.fast_forward(2200)
         assert timer.text_content() == paused_time and snapshot(canvas, block) == frozen
+        seek=page.get_by_role('slider',name='엔딩 재생 위치')
+        seek.fill('29.4')
+        expect(timer).to_have_text('0:29')
+        seek.press('ArrowLeft')
+        expect(timer).to_have_text('0:28')
+        seek.press('Home')
+        expect(timer).to_have_text('0:00')
+        expect(play).to_be_enabled()
         play.tap()
-        page.clock.fast_forward(15000)
+        page.clock.fast_forward(33000)
         expect(page.locator('#credits')).to_be_visible()
-        expect(page.locator('#totals')).to_contain_text('구매 400건')
+        expect(page.locator('#totals')).to_contain_text('구매 300건')
         stop.tap()
         expect(timer).to_have_text('0:00')
         expect(page.locator('#credits')).to_be_hidden()
-        expect(sales).to_have_value('400')
+        expect(sales).to_have_value('300')
         assert snapshot(canvas, block) == settled
         play.tap()
         expect(timer).to_have_text('0:00')
@@ -125,7 +138,7 @@ def check(url):
                 assert forest == bare, 'Moving back to zero should clear the forest'
         page.locator('#reset').tap()
         expect(sales).to_have_value('0')
-        expect(sales).to_have_attribute('max', '400')
+        expect(sales).to_have_attribute('max', '300')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
         page.reload()

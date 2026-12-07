@@ -1,4 +1,4 @@
-import {lightLevel} from './town-plan.js?v=1';
+import {lightLevel} from './town-plan.js?v=2';
 
 // A shop window throws a widening patch from the threshold onto the walking line.
 // Stamp coordinates measure grid cells across the frontage and out into the lane.

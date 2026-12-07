@@ -1,4 +1,4 @@
-import {lightLevel} from './town-plan.js?v=1';
+import {lightLevel} from './town-plan.js?v=2';
 
 // One strip follows each real road segment. Their feathered ends meet at junctions.
 const spill = document.createElement('canvas');

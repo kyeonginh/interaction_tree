@@ -51,10 +51,9 @@ export function endingRoads(town) {
       }
     }
   }
-  const outline = new Path2D(), branches = [];
+  const branches = [];
   let farthest = 0;
   for (const {a,b,length} of edges) {
-    outline.moveTo(...a.p); outline.lineTo(...b.p);
     if (!Number.isFinite(a.distance)) continue;
     const split = Math.max(0,Math.min(length,(length+b.distance-a.distance)/2));
     const peak = a.distance+split;
@@ -64,38 +63,30 @@ export function endingRoads(town) {
     }
     farthest=Math.max(farthest,peak);
   }
-  const outer=[...nodes.values()].filter(n=>Number.isFinite(n.distance))
-    .reduce((best,n)=>n.distance>best.distance?n:best,root);
-  const path=[];
-  for(let n=outer;n;n=n.towardTree) path.push(n);
-  function follow(routes) {
-    const remaining=Math.min(outer.distance,Math.max(0,farthest*(1-routes)-90*routes));
-    const i=path.findIndex(n=>n.distance<=remaining);
-    if(i<=0) return outer.p;
-    const a=path[i-1], b=path[i], t=(a.distance-remaining)/(a.distance-b.distance);
-    return a.p.map((value,j)=>value+(b.p[j]-value)*t);
-  }
   function draw(ctx,shot) {
     if (!shot.lines || shot.flight >= .3) return;
     ctx.save();
     ctx.globalAlpha=shot.lines*(1-.72*shot.climb)*Math.max(0,1-shot.flight/.3);
     ctx.lineCap='round';
-    ctx.strokeStyle='#e9a95680';ctx.lineWidth=3.4;ctx.stroke(outline);
-    ctx.strokeStyle='#ffdc96cf';ctx.lineWidth=1.15;ctx.stroke(outline);
     // A narrow travelling band brightens successive segments and hands light
     // to the next street at exactly the same junction.
     const tail=90, head=farthest*(1-shot.routes)-tail*shot.routes;
-    const streak=new Path2D();
+    const streak=new Path2D(), lit=new Path2D();
     for (const {start,end,hi,lo} of branches) {
       const far=Math.min(hi,head+tail), near=Math.max(lo,head);
+      if (head<hi) {
+        const done=Math.min(1,(hi-head)/(hi-lo));
+        lit.moveTo(...start);lit.lineTo(start[0]+(end[0]-start[0])*done,start[1]+(end[1]-start[1])*done);
+      }
       if (far<=near) continue;
       const t=(hi-far)/(hi-lo), u=(hi-near)/(hi-lo);
       streak.moveTo(start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t);
       streak.lineTo(start[0]+(end[0]-start[0])*u,start[1]+(end[1]-start[1])*u);
     }
+    ctx.strokeStyle='#eec37b99';ctx.lineWidth=1.35;ctx.stroke(lit);
     ctx.strokeStyle='#ffac55aa';ctx.lineWidth=6;ctx.stroke(streak);
     ctx.strokeStyle='#fff4cb';ctx.lineWidth=2.6;ctx.stroke(streak);
     ctx.restore();
   };
-  return {follow,draw};
+  return {draw};
 }

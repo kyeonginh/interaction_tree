@@ -1,10 +1,12 @@
 {
   "dependencies": {
     "esbuild": "0.28.2",
-    "firebase": "13.4.0"
+    "firebase": "13.4.0",
+    "three": "0.180.0"
   },
   "private": true,
   "scripts": {
-    "build": "esbuild web/app.js --bundle --format=esm --minify --outfile=docs/app.js"
+    "build": "esbuild web/app.js --bundle --format=esm --minify --outfile=docs/app.js",
+    "build:lane": "esbuild web/village/ending-lane.js --bundle --minify --legal-comments=eof --format=esm --outfile=docs/village/town/lane/street.js"
   }
 }

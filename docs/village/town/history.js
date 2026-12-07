@@ -1,5 +1,5 @@
 const storageKey = 'winter-village.timeline.v1';
-const limits = {guests:400, sales:400, gifts:Number.MAX_SAFE_INTEGER};
+const limits = {guests:400, sales:300, gifts:Number.MAX_SAFE_INTEGER};
 const empty = {guests:0, sales:0, gifts:0};
 
 export function villageHistory() {
@@ -15,7 +15,10 @@ export function villageHistory() {
       if (!Array.isArray(row)) continue;
       const [key,value,at] = row;
       if (Object.hasOwn(limits,key) && Number.isSafeInteger(value) && value >= 0 &&
-          value <= limits[key] && Number.isFinite(at) && value !== latest[key]) append(key,value,at);
+          (value <= limits[key] || (key==='sales' && value<=400)) && Number.isFinite(at)) {
+        const bounded=Math.min(value,limits[key]);
+        if(bounded!==latest[key]) append(key,bounded,at);
+      }
     }
   } catch { /* Storage may be unavailable in private or embedded browsers. */ }
   function persist() {

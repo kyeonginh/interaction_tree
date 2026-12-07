@@ -1,10 +1,10 @@
-import {streetPlan, scatterAdmissions} from './town-plan.js?v=1';
-import {streetLights, buildingLights} from './festival.js?v=2';
-import {frontageReflections} from './reflections.js?v=3';
-import {pathLanterns} from './path-lanterns.js?v=2';
-import {villageHistory} from './history.js?v=2';
-import {endingRoads} from './ending-roads.js?v=2';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=10';
+import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
+import {streetLights, buildingLights} from './festival.js?v=3';
+import {frontageReflections} from './reflections.js?v=4';
+import {pathLanterns} from './path-lanterns.js?v=3';
+import {villageHistory} from './history.js?v=3';
+import {endingRoads} from './ending-roads.js?v=3';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=11';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -26,6 +26,17 @@ let visibleStreet, drawStreetLights, drawReflections, pathLights;
 const purchaseButton = document.querySelector('[data-increment="sales"]');
 const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
+const seek=byId('ending-seek');
+const starStyle=byId('star-style');
+if(new URLSearchParams(location.search).get('star')==='pixel') starStyle.value='pixel';
+let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
+function prepareLane(){
+  if(lanePending || !town) return;
+  lanePending=true;
+  import('./lane/street.js?v=1').then(m=>m.createLane(town)).then(view=>{
+    lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
+  }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
+}
 function filmTime(t) {
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
 }
@@ -34,10 +45,14 @@ function playerControls(ms) {
   byId('pause-ending').disabled=!playing;
   byId('stop-ending').disabled=!film;
   const label='0:'+String(Math.floor(ms/1000)).padStart(2,'0');
+  if(!scrubbing) seek.value=String(ms/1000);
+  seek.disabled=!town;
+  const spoken=Math.floor(ms/1000)+'초 / '+filmDuration/1000+'초';
+  if(seek.getAttribute('aria-valuetext')!==spoken) seek.setAttribute('aria-valuetext',spoken);
   if(byId('ending-time').textContent!==label) byId('ending-time').textContent=label;
 }
 function stopEnding() {
-  playing=false;film=false;elapsed=0;
+  playing=false;film=false;elapsed=0;scrubbing=false;resumeAfterScrub=false;
   playerControls(0);dirty=true;schedule();
 }
 
@@ -225,9 +240,17 @@ function paint(t) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   playerControls(ms);
   stage.classList.toggle('in-ending',film);
-  const shot=endingShot(ms,town,motion.matches,streets);
+  const shot=endingShot(ms,town,motion.matches);
   const depth=clamp(state.gifts/150);
   filmSnow=depth*(1-clamp(shot.flight/.25));
+  if(lane){
+    lane.canvas.hidden=shot.laneFade===0;
+    if(shot.laneFade>0){
+      lane.canvas.style.opacity=shot.laneFade;
+      lane.draw(shot,state);
+      if(shot.laneFade===1){showCredits(0);return;}
+    }
+  }
   const settledScene = settledFrames(depth);
   ctx.save();
   frameCamera(ctx,shot,W,H);
@@ -256,6 +279,13 @@ function paint(t) {
   for(const lamp of town.lamps){ctx.moveTo(...lamp.base);ctx.lineTo(...lamp.bulb);}
   ctx.stroke();
   drawStreetLights(ctx, sales);
+  if(shot.thread && shot.climb<1){
+    // Same west approach as the ground shot, aligned with the calibrated road basis.
+    const [o,ex]=town.roads.map(r=>r.p);
+    const at=u=>[o[0]+u*(ex[0]-o[0]),o[1]+u*(ex[1]-o[1])];
+    ctx.beginPath();ctx.moveTo(...at(-7.45));ctx.lineTo(...at(-7.45+7.65*shot.thread));
+    ctx.strokeStyle='#f5d194';ctx.lineWidth=1.3;ctx.stroke();
+  }
   streets.draw(ctx,shot);
   ctx.restore();
   const tile=town.tile;
@@ -288,8 +318,9 @@ function paint(t) {
   drawClimb(ctx,shot,town);
   drawVillageGlow(ctx,shot,town);
   drawSky(ctx,shot,W,H);
-  drawRisingStar(ctx,shot);
+  drawRisingStar(ctx,shot,starStyle.value);
   ctx.restore();
+
 }
 // Repeat seamless snow sheets at three distances. A burst changes their opacity;
 // positions keep advancing even when another donation arrives mid-shower.
@@ -382,11 +413,23 @@ function tick(t){
   if(moving || lighting || (snowing && !film)){dirty=moving || lighting;schedule();}
 }
 function expanded(on){
+  const player=document.querySelector('.ending-player');
+  if(on) stage.append(player);
+  else document.querySelector('main').insertBefore(player,document.querySelector('footer'));
   stage.classList.toggle('expanded',on);
+  stage.classList.remove('show-player');
   document.body.style.overflow=on?'hidden':'';
   (on?byId('collapse'):byId('expand')).focus();
 }
-byId('expand').onclick=()=>expanded(true);
+let hidePlayer;
+function showPlayer() {
+  if(!stage.classList.contains('expanded')) return;
+  stage.classList.add('show-player');clearTimeout(hidePlayer);
+  hidePlayer=setTimeout(()=>{stage.classList.remove('show-player');},2500);
+}
+stage.addEventListener('pointermove',showPlayer);stage.addEventListener('pointerdown',showPlayer);
+stage.addEventListener('keydown',showPlayer);
+byId('expand').onclick=()=>{expanded(true);showPlayer();};
 byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{dirty=true;schedule();});
@@ -400,7 +443,7 @@ byId('reset').onclick=()=>{
 byId('play-ending').onclick=()=>{
   if(playing || !town) return;
   if(elapsed>=filmDuration) elapsed=0;
-  film=true;playing=true;started=performance.now();
+  prepareLane();film=true;playing=true;started=performance.now();
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('pause-ending').onclick=()=>{
@@ -408,6 +451,38 @@ byId('pause-ending').onclick=()=>{
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('stop-ending').onclick=stopEnding;
+function seekTo(seconds) {
+  prepareLane();
+  elapsed=Math.max(0,Math.min(filmDuration,seconds*1000));
+  started=performance.now();film=true;
+  if(elapsed>=filmDuration) playing=false;
+  playerControls(elapsed);dirty=true;schedule();
+}
+seek.onpointerdown=e=>{
+  if(!e.isPrimary || e.button!==0) return;
+  resumeAfterScrub=playing;scrubbing=true;
+  elapsed=filmTime(performance.now());playing=false;
+  seek.setPointerCapture(e.pointerId);
+};
+function finishScrub(){
+  if(!scrubbing) return;
+  scrubbing=false;
+  playing=resumeAfterScrub && elapsed<filmDuration;
+  resumeAfterScrub=false;started=performance.now();
+  playerControls(elapsed);dirty=true;schedule();
+}
+seek.onpointerup=seek.onlostpointercapture=seek.onpointercancel=finishScrub;
+seek.oninput=()=>seekTo(seek.valueAsNumber);
+seek.onkeydown=e=>{
+  const delta={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:5,PageDown:-5};
+  let target;
+  if(e.key==='Home') target=0;
+  else if(e.key==='End') target=filmDuration/1000;
+  else if(Object.hasOwn(delta,e.key))target=seek.valueAsNumber+delta[e.key];
+  else return;
+  e.preventDefault();seekTo(target);
+};
+starStyle.onchange=()=>{dirty=true;schedule();};
 for(const input of controls) input.oninput=()=>change(input.id,input.valueAsNumber);
 for(const button of document.querySelectorAll('[data-increment]')) {
   const key = button.dataset.increment;
@@ -442,10 +517,10 @@ async function start(){
     const scale=b.scale??1;
     const ax=x+dx*.82*scale, ay=y+dy*.82*scale;
     const step=frontage ? plan.stepAt(ox+ax*(xx-ox)+ay*(yx-ox),oy+ax*(xy-oy)+ay*(yy-oy)) : plan.stepAt(...b.p);
-    festival.buildings[i].step=step;
+    b.lightStep=festival.buildings[i].step=step;
     if(festival.buildings[i].eave) festival.buildings[i].eave.step=step;
   });
-  festival.lampSteps=town.lamps.map(l=>plan.stepAt(...l.base));
+  festival.lampSteps=town.lamps.map(l=>l.step=plan.stepAt(...l.base));
   for (const group of festival.decorations) {
     const pts=group.pts??group.wire;
     if(pts?.length){const mid=pts[Math.floor(pts.length/2)];group.step=plan.stepAt(mid[0],mid[1]+12);}
@@ -462,5 +537,7 @@ async function start(){
   visibleStreet=streetMask(); streets=endingRoads(town);
   pathLights=pathLanterns(town,images.pavement,plan);
   refreshControls(); byId('loading').hidden=true; schedule();
+  byId('play-ending').addEventListener('pointerenter',prepareLane,{once:true});
+  byId('play-ending').addEventListener('focus',prepareLane,{once:true});
 }
 start().catch(()=>{byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';});

@@ -35,9 +35,7 @@ export function streetPlan(town) {
 }
 
 export function lightLevel(sales,start) {
-  const active=Math.max(0,Math.min(1,sales-start+1));
-  const finish=Math.max(0,Math.min(1,(sales-300)/100));
-  return active*(.62+.38*finish);
+  return Math.max(0,Math.min(1,sales-start+1));
 }
 
 // Interleave districts from the first arrival. Each slot keeps its atlas and lighting data.

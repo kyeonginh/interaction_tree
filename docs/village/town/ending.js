@@ -1,29 +1,31 @@
-export const filmDuration = 30000;
+export const filmDuration = 42000;
 const part = (p, a, b) => Math.max(0, Math.min(1, (p-a)/(b-a)));
 function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
-export function endingShot(ms, town, reduced, streets) {
-  const lines=smooth(part(ms,250,1650));
-  const routes=smooth(part(ms,3100,9700));
-  const climb=part(ms,9700,11900);
-  const burst=part(ms,11900,12700);
-  const bloom=smooth(part(ms,11900,13900));
-  const flight=part(ms,14800,19400);
-  const credits=part(ms,19400,29700);
+export function endingShot(ms, town, reduced) {
+  const laneFade=smooth(part(ms,3000,6300))*(1-smooth(part(ms,16100,19200)));
+  const laneTravel=smooth(part(ms,5600,17800));
+  const thread=smooth(part(ms,6800,18400));
+  const routes=smooth(part(ms,14700,20800));
+  const lines=smooth(part(ms,14600,16800));
+  const climb=part(ms,20700,23900);
+  const burst=part(ms,23900,25300);
+  const bloom=smooth(part(ms,23900,26400));
+  const flight=part(ms,26600,31000);
+  const credits=part(ms,31100,41700);
   const [sx,top]=town.star;
   const rise=flight*flight*(2-flight);
-  const starX=sx+9*Math.sin(flight*Math.PI)**2;
+  const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
-  const [x,y]=streets.follow(routes);
-  const track=smooth(part(ms,1150,3100))*(1-smooth(part(ms,11100,13500)));
-  const ascent=smooth(part(ms,14200,16800));
+  const track=smooth(part(ms,2300,8900))*(1-smooth(part(ms,16600,21700)));
+  const ascent=smooth(part(ms,25900,29000));
   const follow=1-(1-rise)**1.35;
-  const zoom=reduced?1.22:1.22+.88*track+.63*ascent-.25*flight;
-  const focusX=reduced?center[0]:mix(mix(center[0],x,track),starX,ascent);
-  const focusY=reduced?center[1]:mix(mix(center[1],mix(y,top,smooth(climb)),track),top-(top+490)*follow,ascent);
-  return {lines,routes,climb,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  const zoom=reduced?1.22:1.22+.52*track+.35*ascent-.15*flight;
+  const focusX=reduced?center[0]:mix(mix(center[0],town.tree[0]-130,track),starX,ascent);
+  const focusY=reduced?center[1]:mix(mix(center[1],town.tree[1]-15,track),top-(top+490)*follow,ascent);
+  return {laneFade,laneTravel,thread,lines,routes,climb,burst,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -74,34 +76,41 @@ export function drawSky(ctx, shot, w, h) {
   ctx.restore();
 }
 
-export function drawRisingStar(ctx, shot) {
-  const light = smooth(part(shot.burst,0,.16));
-  if (!light || shot.flight >= 1) return;
-  const {starX:x, starY:y, flight} = shot;
-  const pop = shot.reduced ? 0 : Math.sin(Math.PI*shot.burst)*(1-shot.burst);
-  const size = 27 + 23*pop - 8*smooth(flight);
+// A continuous, tapered exposure or a stepped sprite on a fixed pixel grid.
+export function drawRisingStar(ctx, shot, style) {
+  const {burst,flight,starX,starY}=shot;
+  if (!burst || flight>=1) return;
+  const gain=smooth(part(burst,0,.48))*(1-smooth(part(flight,.82,1)));
   ctx.save();
-  ctx.translate(x,y);
-  ctx.globalAlpha = light;
-
-  const radius = size*2.1;
-  const halo = ctx.createRadialGradient(0,0,0,0,0,radius);
-  halo.addColorStop(0,'#ffcf844a');
-  halo.addColorStop(.50,'#ffbd691e');
-  halo.addColorStop(1,'#ffbd6900');
-  ctx.fillStyle=halo; ctx.fillRect(-radius,-radius,radius*2,radius*2);
-
-  if (pop>0) {
-    ctx.strokeStyle='rgba(255,217,143,'+pop+')';ctx.lineWidth=2;
-    ctx.beginPath();
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5, inner=size+5, outer=inner+22*pop;
-      ctx.moveTo(inner*Math.cos(a),inner*Math.sin(a));ctx.lineTo(outer*Math.cos(a),outer*Math.sin(a));
+  ctx.translate(starX,starY);
+  ctx.globalAlpha=gain;
+  if(style==='pixel'){
+    const cell=3, rows=[1,1,3,5,9,5,3,1,1];
+    const tail=Math.round(9*smooth(part(flight,0,.42)));
+    for(let i=tail;i>0;i--){
+      ctx.fillStyle=i%3===0?'#b67341':'#ebb868';
+      ctx.fillRect(-Math.ceil(i/3)*cell,(3+i*1.65|0)*cell,cell,i%3===1?cell*2:cell);
     }
-    ctx.stroke();
+    for(let y=0;y<rows.length;y++){
+      const w=rows[y];
+      ctx.fillStyle=y===4?'#fff4c5':'#efbb72';
+      ctx.fillRect(-(w-1)*cell/2,(y-4)*cell,w*cell,cell);
+    }
+    ctx.fillStyle='#fffae4';ctx.fillRect(-cell,-cell,cell*3,cell*3);
+  }else{
+    const length=10+115*smooth(part(flight,0,.55));
+    ctx.rotate(.18);
+    const trail=ctx.createLinearGradient(0,0,0,length);
+    trail.addColorStop(0,'#fff4d7');trail.addColorStop(.24,'#f8d292bb');
+    trail.addColorStop(.65,'#de956844');trail.addColorStop(1,'#c98b6200');
+    ctx.fillStyle=trail;
+    ctx.beginPath();ctx.moveTo(-2.5,0);ctx.quadraticCurveTo(-1.25,length*.47,0,length);
+    ctx.quadraticCurveTo(.9,length*.48,2.5,0);ctx.fill();
+    const radius=19+8*Math.sin(burst*Math.PI);
+    const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
+    for(const [p,c] of [[0,'#fff9e4'],[.1,'#fff5d9'],[.24,'#f9d29ca8'],[.55,'#ffbf742c'],[1,'#ffd48d00']]) halo.addColorStop(p,c);
+    ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,radius*2,radius*2);
   }
-  ctx.rotate(.09*Math.sin(flight*Math.PI));
-  starShape(ctx,size);
   ctx.restore();
 }
 

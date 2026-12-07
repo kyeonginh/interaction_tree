@@ -1,4 +1,4 @@
-import {lightLevel} from './town-plan.js?v=1';
+import {lightLevel} from './town-plan.js?v=2';
 
 // Fixed-camera lights are attached to their original 3D fixture and eave positions.
 const stamps = ['#fff0bd', '#ffcb83', '#fff9dd', '#ffe5ab'].map(color => {
