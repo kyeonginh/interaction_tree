@@ -154,19 +154,8 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
       buildings.push({obj,lights,index,step:b.lightStep??1,finishes});
     }));
   }
-  // Sample the shared centreline once. A moving head leaves a softer trail behind.
-  const steps=Math.ceil(route.total/.055), ribbon=[], faces=[];
-  for(let i=0;i<=steps;i++){
-    const d=route.total*i/steps, [x,z]=route.at(d);
-    const a=route.at(d-.03), b=route.at(d+.03), norm=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const dx=(b[1]-a[1])*.008/norm, dz=(a[0]-b[0])*.008/norm;
-    ribbon.push(x-dx,.014,z-dz,x+dx,.014,z+dz);
-    if(i)faces.push(2*i-2,2*i-1,2*i,2*i,2*i-1,2*i+1);
-  }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));geometry.setIndex(faces);
-  const trail=glow(0xe0a86d);trail.side=T.DoubleSide;
-  mesh(scene,geometry,trail,0,0,0);
+  const [startX,roadZ]=route.at(0);
+  const trail=mesh(scene,cube,glow(0xe0a86d),startX,.014,roadZ);
   const tip=new T.Sprite(glowSprite);tip.scale.setScalar(.20);scene.add(tip);
   const pool=groundPatch(scene,0,0,.52,.52,poolMat);
 
@@ -174,7 +163,7 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
   const local=new Map(streets.branches.map(b=>[b,[world(b.start),world(b.end)]]));
   function luminousLines(color){
     const geometry=new T.BufferGeometry();
-    const budget=streets.branches.reduce((n,b)=>n+2+Math.ceil((b.hi-b.lo)/120),0);
+    const budget=streets.branches.length;
     const positions=new T.Float32BufferAttribute(budget*6,3).setUsage(T.DynamicDrawUsage);
     geometry.setAttribute('position',positions);
     const obj=new T.LineSegments(geometry,new T.LineBasicMaterial({color,transparent:true}));
@@ -235,20 +224,20 @@ export async function createLane(town,route,streets,planters,maskAtDepth) {
       treeLights.children.forEach((b,i)=>b.visible=i<95*snow);
 
     }
-    for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.lines>0;
+    for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.climb>0;
     updateRoads(shot);
     const d=route.total*shot.thread;
-    geometry.setDrawRange(0,Math.floor(steps*shot.thread)*6);
+    trail.visible=d>0;
+    trail.position.x=startX+d/2;
+    trail.scale.set(d,.002,.016);
     const [x,z]=route.at(d);
     tip.visible=pool.visible=shot.thread>.001;
     tip.position.set(x,.028,z);pool.position.set(x,.012,z);
 
-    // Eye and target both move by arc length along the pavement. Looking a little
-    // ahead steers into each junction without orbiting buildings or cutting a corner.
-    const eyeDistance=shot.reduced?route.total*.50:d-1.55;
-    const eye=route.at(eyeDistance), target=route.at(shot.reduced?eyeDistance+2:d+.55);
-    camera.position.set(eye[0],.52,eye[1]);
-    camera.lookAt(target[0],.20,target[1]);
+    const eyeDistance=shot.reduced?route.total*.5:d-1.55;
+    const [eyeX,eyeZ]=route.at(eyeDistance);
+    camera.position.set(eyeX,.52,eyeZ);
+    camera.lookAt(eyeX+2.1,.20,eyeZ);
     const flakes=shot.reduced?0:Math.round(seeds.length*(.30+.70*Math.min(1,state.gifts/150)));
     snowGeo.setDrawRange(0,flakes);
     for(let i=0;i<flakes;i++){

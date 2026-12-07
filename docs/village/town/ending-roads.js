@@ -17,7 +17,7 @@ export function endingRoads(town) {
   const nodes = new Map(), edges = [];
   function node(p) {
     const key = String(p);
-    if (!nodes.has(key)) nodes.set(key, {p, links:[], distance:Infinity});
+    if (!nodes.has(key)) nodes.set(key, {p, links:[]});
     return nodes.get(key);
   }
   function connect(a,b) {
@@ -41,46 +41,61 @@ export function endingRoads(town) {
     if(edge===nearestEdge){connect(node(a),root);connect(root,node(b));}
     else connect(node(a),node(b));
   }
-  // Shortest street distance governs arrival at each junction, including loops.
-  const pending = new Set(nodes.values());
-  root.distance = 0;
-  while (pending.size) {
-    let first;
-    for (const n of pending) if (!first || n.distance < first.distance) first=n;
-    if (!Number.isFinite(first.distance)) break;
-    pending.delete(first);
-    for (const [next,length] of first.links) {
-      if (first.distance+length < next.distance) {
-        next.distance=first.distance+length;
-        next.towardTree=first;
+  // Walk the exterior face of the planar street graph. Interior intersections
+  // are never ignition sources, even on blocks with several outward branches.
+  for(const n of nodes.values()){
+    const angle=([v])=>Math.atan2(v.p[1]-n.p[1],v.p[0]-n.p[0]);
+    n.links.sort((a,b)=>angle(a)-angle(b));
+  }
+  const left=[...nodes.values()].reduce((a,b)=>a.p[0]<b.p[0]?a:b);
+  let current=left, next=left.links[0][0];
+  const first=next, rim=new Set();
+  do{
+    rim.add(current);
+    const back=next.links.findIndex(([v])=>v===current);
+    const onward=next.links[(back+1)%next.links.length][0];
+    current=next;next=onward;
+  }while(current!==left || next!==first);
+
+  function distances(sources){
+    const pending=new Set(nodes.values());
+    const result=new Map([...pending].map(n=>[n,sources.has(n)?0:Infinity]));
+    while(pending.size){
+      let closest;
+      for(const n of pending)if(!closest || result.get(n)<result.get(closest))closest=n;
+      pending.delete(closest);
+      for(const [neighbor,length] of closest.links){
+        result.set(neighbor,Math.min(result.get(neighbor),result.get(closest)+length));
       }
     }
+    return result;
   }
-  const branches = [];
-  for (const {a,b,length} of edges) {
-    if (!Number.isFinite(a.distance)) continue;
-    const split = Math.max(0,Math.min(length,(length+b.distance-a.distance)/2));
-    const peak = a.distance+split;
-    const start = a.p.map((v,i)=>v+(b.p[i]-v)*split/length);
-    for (const end of [a,b]) {
-      if (peak-end.distance>.01) branches.push({start,end:end.p,hi:peak,lo:end.distance});
+  const fromRim=distances(rim),toTree=distances(new Set([root])),branches=[];
+  for(const {a,b,length} of edges){
+    // A front can enter from either junction. Split where the shortest path
+    // changes ends so no disconnected speck appears halfway along an inner road.
+    const split=metric=>Math.min(length,Math.max(0,(length+metric.get(b)-metric.get(a))/2));
+    const stops=[...new Set([0,split(fromRim),split(toTree),length])].sort((x,y)=>x-y);
+    const points=stops.map(d=>{
+      const distance=metric=>Math.min(metric.get(a)+d,metric.get(b)+length-d);
+      const outside=distance(fromRim);
+      return {p:a.p.map((v,i)=>v+(b.p[i]-v)*d/length),when:outside/(outside+distance(toTree))};
+    });
+    for(let i=1;i<points.length;i++){
+      const [start,end]=points.slice(i-1,i+1).sort((a,b)=>a.when-b.when);
+      branches.push({start:start.p,end:end.p,begin:start.when,finish:end.when});
     }
   }
-  // Both cameras receive precisely the same lit spans, including cross streets.
   function spans(shot,visit){
     if(!shot.lines || shot.flight>=.3)return;
-    const phase=shot.seconds*120, spacing=120, width=28;
+    const tail=.065;
     for(const branch of branches){
-      const {hi,lo}=branch, length=hi-lo;
-      visit(branch,0,shot.routes,false);
-      if(shot.routes<1){
-        visit(branch,Math.max(0,shot.routes-width/length),shot.routes,true);
-        continue;
-      }
-      for(let i=Math.floor((lo+phase-width)/spacing);i<=Math.floor((hi+phase)/spacing);i++){
-        const from=Math.max(lo,i*spacing-phase),to=Math.min(hi,i*spacing-phase+width);
-        if(to>from)visit(branch,(hi-to)/length,(hi-from)/length,true);
-      }
+      if(shot.routes<=branch.begin)continue;
+      const duration=Math.max(.00001,branch.finish-branch.begin);
+      const head=Math.min(1,(shot.routes-branch.begin)/duration);
+      visit(branch,0,head,false);
+      const back=Math.max(0,(shot.routes-tail-branch.begin)/duration);
+      if(back<head)visit(branch,back,head,true);
     }
   }
   function draw(ctx,shot){

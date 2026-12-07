@@ -90,9 +90,12 @@ def check(url):
         expect(page.locator('#ending-time')).to_have_text('0:00')
         page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         assert snapshot(canvas, block) == settled, 'Start on the current village'
+        opening = snapshot(canvas, [0,0,1600,900])
+        plaza = snapshot(canvas, [750,360,130,125])
         seek.fill('0.4')
         page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-        assert snapshot(canvas, block) != settled, 'Roads must begin drawing in the first half second'
+        assert snapshot(canvas, [0,0,1600,900]) != opening, 'Roads must start within half a second'
+        assert snapshot(canvas, [750,360,130,125]) == plaza, 'The plaza must wait for the wave'
         play.tap()
         expect(pause).to_be_enabled()
         page.wait_for_function("Number(document.querySelector('#ending-seek').value)>=1")

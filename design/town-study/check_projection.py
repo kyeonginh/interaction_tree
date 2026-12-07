@@ -24,6 +24,9 @@ def check(url):
         pause = page.get_by_role('button', name='엔딩 일시정지')
         # Scrub the actual wall player, both while paused and while playing.
         page.mouse.move(400, 950)
+        seek.hover()
+        page.wait_for_timeout(2800)
+        expect(page.locator('.ending-player')).to_have_css('opacity','1')
         seek.fill('12')
         expect(play).to_be_enabled()
         expect(page.locator('#ending-time')).to_have_text('0:12')
@@ -38,15 +41,16 @@ def check(url):
             const t = Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2)));
             return Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
           }
-          let worst = 0;
+          let worst = 0, lateral = 0;
           for (let i=0;i<=500;i++) {
             const p = route.at(route.total*i/500);
+            lateral=Math.max(lateral,Math.abs(p[1]-route.at(0)[1]));
             worst = Math.max(worst,Math.min(...streets.map(edge=>deviation(p,edge))));
           }
           const end = route.map(route.at(route.total));
-          return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1])];
+          return [worst, Math.hypot(end[0]-town.tree[0],end[1]-town.tree[1]),lateral];
         }""")
-        assert geometry[0] <= .38 and geometry[1] < .01, geometry
+        assert geometry[0] <= .38 and geometry[1] < .01 and geometry[2] < .001, geometry
         assert not page.evaluate(r"""performance.getEntriesByType('resource').some(
             e=>/lane\/(duffle|longpuffer)\.glb/.test(e.name))""")
         seek.press('End')
@@ -69,7 +73,7 @@ def check(url):
         page.locator('#stop-ending').click()
 
         def seek_frame(seconds):
-            seek.fill(str(seconds))
+            seek.fill(f"{seconds:g}")
             page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
 
         # Exercise real playback and read the exact presented frame via the same
@@ -91,6 +95,13 @@ def check(url):
         seek_frame(22.1)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
+        for seconds in (15.8,22.6,23,24.5,26.5):
+            seek_frame(seconds)
+            assert page.locator('#weather').evaluate('''c => {
+                const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+                for(let a=3;a<pixels.length;a+=4)if(pixels[a])return false;
+                return true;
+            }'''), 'Snow must clear before the meteor rises'
         seek_frame(27.4)
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
         for label in ('총 입장 인원 400명', '총 구매 295건', '총 기부 123회'):

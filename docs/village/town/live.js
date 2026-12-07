@@ -1,13 +1,13 @@
 import {plazaPieces,drawPlaza} from './plaza.js';
 import {snowCoverMask} from './snow-cover.js';
-import {endingRoute} from './ending-route.js?v=2';
+import {endingRoute} from './ending-route.js?v=3';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
 import {streetLights, buildingLights} from './festival.js?v=3';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
-import {endingRoads} from './ending-roads.js?v=4';
-import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=13';
+import {endingRoads} from './ending-roads.js?v=5';
+import {drawGiftStar, drawClimb, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=14';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -35,7 +35,7 @@ let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=3').then(m=>m.createLane(town,route,streets,planters,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=4').then(m=>m.createLane(town,route,streets,planters,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -242,7 +242,7 @@ function paint(t) {
   stage.classList.toggle('in-ending',film);
   const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
-  filmSnow=Math.max(depth,.30*shot.laneFade)*(1-clamp(shot.flight/.25))*(lane?1-shot.laneFade:1);
+  filmSnow=Math.max(depth,.30*shot.laneFade)*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
   if(lane){
     lane.canvas.hidden=shot.laneFade===0;
     if(shot.laneFade>0){
@@ -282,13 +282,12 @@ function paint(t) {
   if(shot.thread && shot.climb<1){
     const distance=route.total*shot.thread;
     ctx.beginPath();ctx.moveTo(...route.map(route.at(0)));
-    for(let d=.18;d<distance;d+=.18)ctx.lineTo(...route.map(route.at(d)));
     ctx.lineTo(...route.map(route.at(distance)));
     ctx.strokeStyle='#f5d194';ctx.lineWidth=1.3;ctx.stroke();
   }
   streets.draw(ctx,shot);
   ctx.restore();
-  drawPlaza(ctx,planters,route,depth,sales>0 || shot.lines>0);
+  drawPlaza(ctx,planters,route,depth,sales>0 || shot.climb>0);
   const tile=town.tile;
   let treePlaced=false;
   for(const b of sorted) {
@@ -426,7 +425,7 @@ let hidePlayer;
 function showPlayer() {
   if(!stage.classList.contains('expanded')) return;
   stage.classList.add('show-player');clearTimeout(hidePlayer);
-  hidePlayer=setTimeout(()=>{stage.classList.remove('show-player');},2500);
+  if(!scrubbing)hidePlayer=setTimeout(()=>{stage.classList.remove('show-player');},2500);
 }
 stage.addEventListener('pointermove',showPlayer);stage.addEventListener('pointerdown',showPlayer);
 stage.addEventListener('keydown',showPlayer);
@@ -463,11 +462,11 @@ seek.onpointerdown=e=>{
   if(!e.isPrimary || e.button!==0) return;
   resumeAfterScrub=playing;scrubbing=true;
   elapsed=filmTime(performance.now());playing=false;
-  seek.setPointerCapture(e.pointerId);
+  showPlayer();seek.setPointerCapture(e.pointerId);
 };
 function finishScrub(){
   if(!scrubbing) return;
-  scrubbing=false;
+  scrubbing=false;showPlayer();
   playing=resumeAfterScrub && elapsed<filmDuration;
   resumeAfterScrub=false;started=performance.now();
   playerControls(elapsed);dirty=true;schedule();

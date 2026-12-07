@@ -36,3 +36,6 @@ footer{justify-content:flex-end;padding:16px 0;font-size:.85rem}button:focus-vis
 
 #stage.expanded .ending-player{position:absolute;z-index:2;inset:auto 5% 16px;background:#101820f2;border:1px solid #52606c;border-radius:6px;padding:8px 14px;opacity:0;pointer-events:none}
 #stage.expanded.show-player .ending-player,#stage.expanded .ending-player:has(:focus-visible){opacity:1;pointer-events:auto}
+
+@media(hover:hover){#stage.expanded .ending-player:hover{opacity:1;pointer-events:auto}}
+#stage.expanded .ending-player:active{opacity:1;pointer-events:auto}

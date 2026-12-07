@@ -5,10 +5,10 @@ const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
   const laneFade=smooth(part(ms,850,2000))*(1-smooth(part(ms,14400,15700)));
-  // A short ease-in lets the light appear before it sweeps through the bends.
+  // Let the moving front and the street camera share one exterior-to-plaza clock.
   const travel=part(ms,160,15600);
-  const thread=travel<.10?travel*travel/.19:(travel-.05)/.95;
-  const routes=part(ms,160,1250);
+  const thread=travel;
+  const routes=travel;
   const lines=smooth(part(ms,155,340));
   const climb=part(ms,15700,19400);
   const burst=part(ms,20500,21700);
@@ -46,13 +46,6 @@ function makeSky(w) {
   dusk.addColorStop(0,'#121117'); dusk.addColorStop(.55,'#1c191e');
   dusk.addColorStop(.84,'#342b2c'); dusk.addColorStop(1,'#453a36');
   brush.fillStyle=dusk; brush.fillRect(0,0,w,sheet.height);
-  let seed=1973;
-  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<380;i++) {
-    const x=random()*w,y=random()*1020,r=.28+random()*.65;
-    brush.fillStyle='rgba(255,228,190,'+(.18+random()*.48)+')';
-    brush.beginPath(); brush.arc(x,y,r,0,2*Math.PI); brush.fill();
-  }
   // Feather the horizon over the baked forest, keeping the join fully opaque.
   const edge=brush.createLinearGradient(0,1024,0,sheet.height);
   edge.addColorStop(0,'#000'); edge.addColorStop(1,'transparent');
