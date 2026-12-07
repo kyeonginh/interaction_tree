@@ -30,15 +30,51 @@ export async function createLane(town,route,planters,plazaStones,maskAtDepth) {
   const moon=new T.DirectionalLight(0xffdbb4,1.20);moon.position.set(-4,8,-4);scene.add(moon);
   const pine=mat(0x254238), pineTip=mat(0x395347),wood=mat(0x463630);
   const cone=new T.ConeGeometry(1,1,11),cube=new T.BoxGeometry(1,1,1);
-  function fir(x,z,h){
+  // Overlapping boughs break the silhouette into irregular, drooping tips.
+  // Keep their crown envelope aligned with the shared ornament positions.
+  function spruceTier(level){
+    const xyz=[],rgb=[],sectors=13-level,green=new T.Color();
+    function triangle(a,b,c,shade){
+      green.setHex(shade);
+      xyz.push(...a,...b,...c);
+      for(let i=0;i<3;i++)rgb.push(green.r,green.g,green.b);
+    }
+    function polar(a,y,r){return [Math.cos(a)*r,y,Math.sin(a)*r];}
+    const tau=Math.PI*2;
+    for(let i=0;i<sectors;i++){
+      const mid=tau*(i+.48)/sectors;
+      const a=tau*(i-.13)/sectors,b=tau*(i+1.13)/sectors;
+      const jitter=Math.sin(i*7.13+level*2.9);
+      const tip=polar(mid,-.48+.045*jitter,1+.052*jitter);
+      const left=polar(a,-.35+.028*jitter,.83);
+      const right=polar(b,-.34-.024*jitter,.84);
+      const ridge=polar(mid,-.05,.53), summit=polar(mid,.50,.014);
+      triangle(left,ridge,tip,0x36503d);triangle(tip,ridge,right,0x2c4637);
+      triangle(left,summit,ridge,0x344e3d);triangle(ridge,summit,right,0x294837);
+      triangle(left,tip,right,0x233a30);
+      // Fine side shoots catch small pools of light without a noisy needle texture.
+      for(const side of [-1,1]){
+        const root=polar(mid+side*.10,-.04,.53);
+        const shoulder=polar(mid+side*.16,-.18,.66);
+        const bud=polar(mid+side*.23,-.37+.025*jitter,.84);
+        triangle(root,shoulder,bud,side<0?0x3b5441:0x304c39);
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
+    return geo;
+  }
+  const firBranches=new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true,side:T.DoubleSide});
+  function fir(x,z,h,trimmed=false){
     const trunk=mesh(scene,cube,wood,x,h*.12,z);trunk.scale.set(h*.054,h*.24,h*.054);
     tiers.forEach(({middle,height,radius},i)=>{
-      const crown=mesh(scene,cone,i%2?pineTip:pine,x,h*middle,z);
+      const crown=mesh(scene,trimmed?spruceTier(i):cone,trimmed?firBranches:i%2?pineTip:pine,x,h*middle,z);
       crown.scale.set(h*radius,h*height,h*radius);crown.rotation.y=i*.57;
     });
   }
   const [tx,tz]=world(town.tree),treeHeight=3.9;
-  fir(tx,tz,treeHeight);
+  fir(tx,tz,treeHeight,true);
   for(let i=0;i<45;i++) fir(11+(i%4)*1.5, -19+i*.89,1.4+(i*7%13)*.11);
   const snowMap=texture(128,()=>{});
   snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;

@@ -36,7 +36,7 @@ let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=5').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
+  import('./lane/street.js?v=6').then(m=>m.createLane(town,route,planters,plazaStones,maskAtDepth??=snowCoverMask())).then(view=>{
     lane=view;stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
