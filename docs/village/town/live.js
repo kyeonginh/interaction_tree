@@ -12,7 +12,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=24';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=25';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -51,7 +51,7 @@ function prepareResidents(){
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=17').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  import('./lane/street.js?v=18').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -323,7 +323,6 @@ function settledFrames(depth){
   previousDepth=depth;
   return winterFrames;
 }
-let filmSnow=0, applauseSnow=0;
 function paint(t) {
   const ms=filmTime(t);
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
@@ -331,8 +330,6 @@ function paint(t) {
   stage.classList.toggle('in-ending',film);
   const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
-  filmSnow=depth*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
-  applauseSnow=film && !motion.matches ? .86*clamp((ms-18150)/480)*(1-clamp((ms-19500)/700)) : 0;
   const sales = film ? state.sales : salesAt(t);
   let residents;
   if(film && ms>=800){
@@ -496,8 +493,8 @@ function drawDrift(t, amount) {
 }
 let lastDriftFrame = -Infinity;
 function snowfall(t) {
-  const storm=film ? applauseSnow : stormAt(t);
-  const drift = motion.matches ? 0 : film ? filmSnow : clamp(state.gifts/150);
+  const storm=film ? 0 : stormAt(t);
+  const drift = motion.matches || film ? 0 : clamp(state.gifts/150);
   if(drift && !storm && !canvas.style.filter && t-lastDriftFrame<40) return true;
   if(storm || drift || lastWeather) weather.clearRect(0,0,W,H);
   if(drift) {

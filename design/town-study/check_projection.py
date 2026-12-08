@@ -58,7 +58,7 @@ def check(url):
           }
           const flash=endingShot(16000,town,false,route);
           if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
-          const launch=endingShot(21000,town,false,route);
+          const launch=endingShot(30000,town,false,route);
           if(!launch.flight || launch.credits)throw Error('Meteor should precede the credits');
           const canvas=document.createElement('canvas');
           canvas.width=town.width; canvas.height=town.height;
@@ -113,7 +113,7 @@ def check(url):
             .map(e=>e.name.split('/').pop())""")
         assert sorted(figures) == ['duffle.glb', 'longpuffer.glb'], figures
         seek.press('End')
-        expect(page.locator('#ending-time')).to_have_text('0:38')
+        expect(page.locator('#ending-time')).to_have_text('0:48')
         seek.press('Home')
         expect(page.locator('#ending-time')).to_have_text('0:00')
         play.click()
@@ -128,10 +128,10 @@ def check(url):
         held=seek.input_value()
         hover_sweep()
         assert seek.input_value()==held
-        seek.fill('29.4')
+        seek.fill('39.4')
         expect(page.locator('#street-camera')).to_be_hidden()
         assert not page.locator('#star-style').count()
-        expect(page.locator('#ending-time')).to_have_text('0:29')
+        expect(page.locator('#ending-time')).to_have_text('0:39')
         page.locator('#stop-ending').click()
 
         def seek_frame(seconds):
@@ -167,24 +167,19 @@ def check(url):
         seek_frame(13)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
-        seek_frame(19)
-        assert page.locator('#weather').evaluate("""canvas => {
-            const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
-            return data.some((v,i)=>i%4===3 && v>100);
-        }"""), 'Large snow should follow the audience reaction'
-        for seconds in (15.8,17.8,20.3,22.6,23,24.5,26.5):
+        for seconds in (2,13,15.8,19,23,28.5,32,35):
             seek_frame(seconds)
             assert page.locator('#weather').evaluate('''c => {
                 const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
                 for(let a=3;a<pixels.length;a+=4)if(pixels[a])return false;
                 return true;
-            }'''), 'Snow must clear before the meteor rises'
-        seek_frame(27.4)
+            }'''), 'The ending should have no falling snow'
+        seek_frame(37.4)
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
         for label in ('400 guests joined us tonight.', '295 purchases lit up the streets.', '123 donations brought snow to the village.'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
-        for seconds in (24.3, 30.7, 34.7, 38):
+        for seconds in (34.3, 40.7, 44.7, 48):
             seek_frame(seconds)
             positions.append(page.locator('.roll').bounding_box())
         assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))

@@ -378,21 +378,6 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     const pool=groundPatch(scene,0,0,.52,.52,poolMat);
     return {path,strips,tip,pool};
   });
-  // Each flake has a fixed world-space seed; pausing or seeking re-creates the same snowfall.
-  const seeds=Array.from({length:920},(_,i)=>{
-    const frac=x=>x-Math.floor(x);
-    return [12*frac(i*.61803399),frac(i*.75487766)*2.7,
-            12*frac(i*.41421356),.18+.21*frac(i*.32471796)];
-  });
-  const snowGeo=new T.BufferGeometry(), positions=new T.Float32BufferAttribute(seeds.length*3,3);
-  snowGeo.setAttribute('position',positions);
-  const flakeMap=texture(32,(c,n)=>{
-    const gradient=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
-    gradient.addColorStop(0,'#fffaf0');gradient.addColorStop(.5,'#fffaf0dc');gradient.addColorStop(1,'#fffaf000');
-    c.fillStyle=gradient;c.fillRect(0,0,n,n);
-  });
-  const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.028,map:flakeMap,opacity:.86,transparent:true,depthWrite:false}));
-  snow.frustumCulled=false;scene.add(snow);
   let lastDepth=-1;
   let signature='';
   function draw(shot,state,residents){
@@ -472,18 +457,17 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     let [eyeX,eyeZ]=route.at(eyeDistance);
     const camera=orbit?plazaCamera:streetCamera;
     if(orbit){
-      // Ease to a stop as the topper ignites, then make one slow reveal.
-      // Both moves finish before the camera begins following the meteor.
-      const easeBetween=(from,to)=>{
-        const t=Math.max(0,Math.min(1,(shot.seconds-from)/(to-from)));
-        return t*t*(3-2*t);
-      };
-      const angle=-.78+(shot.reduced?0:.105*easeBetween(12.7,15.5)+.235*easeBetween(17.3,20.15));
+      // One shallow rising arc, easing in from the map and out into the sky.
+      const t=Math.min(1,Math.max(0,(shot.seconds-12.7)/21.5));
+      const arc=shot.reduced?0:t*t*(3-2*t);
+      const angle=-.78+.46*arc;
+      const zoom=1.12+.28*arc;
+      if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix();}
       const rise=shot.flight*shot.flight*(2-shot.flight);
       const settle=Math.min(1,shot.flight*3);
-      const targetY=1.34+11*rise+1.9*settle*settle*(3-2*settle);
+      const targetY=1.60+.92*arc+11*rise+1.05*settle*settle*(3-2*settle);
       eyeX=tx+10*Math.cos(angle);eyeZ=tz+10*Math.sin(angle);
-      camera.position.set(eyeX,targetY+7.6-9*rise,eyeZ);
+      camera.position.set(eyeX,targetY+7.6+.72*arc-9*rise,eyeZ);
       camera.lookAt(tx+.64*rise,targetY,tz);
       scene.fog.density=.017+.028*shot.shade+.13*rise;
       scene.background.setHex(0x322b30).lerp(new T.Color(0x1c191e),rise);scene.fog.color.copy(scene.background);
@@ -516,17 +500,6 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
       }
     }
     for(const w of walkers.slice(residents.length))if(w)w.group.visible=false;
-    const flakes=shot.reduced?0:Math.round(seeds.length*Math.sqrt(lastDepth));
-    snowGeo.setDrawRange(0,flakes);
-    for(let i=0;i<flakes;i++){
-      const [sx,sy,sz,velocity]=seeds[i],t=shot.seconds;
-      const drop=sy-velocity*t;
-      // Repeat world-space cells around the camera, keeping nearby flakes fixed on turns.
-      const x=sx+.095*Math.sin(t*.68+i),z=sz+.065*Math.sin(t*.41+i);
-      positions.setXYZ(i,x-12*Math.floor((x-eyeX+6)/12),drop-2.7*Math.floor(drop/2.7),
-                         z-12*Math.floor((z-eyeZ+6)/12));
-    }
-    positions.needsUpdate=true;
     renderer.render(scene,camera);
 
   }

@@ -1,10 +1,10 @@
-export const filmDuration = 38000;
+export const filmDuration = 48000;
 const part = (p, a, b) => Math.max(0, Math.min(1, (p-a)/(b-a)));
 function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
-  const orbit=smooth(part(ms,12700,13650))*(1-smooth(part(ms,24200,24700)));
+  const orbit=smooth(part(ms,12700,13650))*(1-smooth(part(ms,34200,34700)));
   const streetFade=smooth(part(ms,1500,2600))*(1-smooth(part(ms,11900,13100)));
   // Let the moving front and the street camera share one exterior-to-plaza clock.
   const thread=route.progress(ms);
@@ -14,17 +14,17 @@ export function endingShot(ms, town, reduced, route) {
   const shade=(reduced?.22:.66)*smooth(part(ms,14200,15680))*
     (1-smooth(part(ms,17400,reduced?18400:19400)));
   const bloom=smooth(part(ms,16680,reduced?17700:17140));
-  const flight=part(ms,20200,24200);
-  const credits=part(ms,24200,37800);
+  const flight=part(ms,28200,34200);
+  const credits=part(ms,34200,47800);
   const [sx,top]=town.star;
   const rise=flight*flight*(2-flight);
   const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
   const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,11600,13100)));
-  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,19700,20900)));
+  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,27700,28900)));
   const plazaY=(town.tree[1]+top)/2;
-  const ascent=smooth(part(ms,19900,22300));
+  const ascent=smooth(part(ms,27900,30300));
   const follow=1-(1-rise)**1.35;
   const zoom=reduced?1.22:1.22+.52*track+1.85*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
@@ -134,7 +134,7 @@ export function drawSky(ctx, shot, w, h) {
     ctx.translate(0,-1024);ctx.drawImage(sky,0,0);
   }
   // The figure appears a beat after the meteor fades, then dissolves before the roll.
-  const reveal=smooth(part(shot.seconds,24.1,25.3))*(1-smooth(part(shot.seconds,26.1,27.6)));
+  const reveal=smooth(part(shot.seconds,34.1,35.3))*(1-smooth(part(shot.seconds,36.1,37.6)));
   if(reveal>0){
     ctx.globalAlpha=reveal;
     paintReindeer(ctx,w);

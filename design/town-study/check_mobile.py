@@ -124,7 +124,7 @@ def check(url):
         expect(timer).to_have_text('0:00')
         expect(play).to_be_enabled()
         play.tap()
-        seek.fill('33')
+        seek.fill('43')
         expect(page.locator('#credits')).to_be_visible()
         expect(page.locator('#totals')).to_contain_text('300 purchases lit up the streets.')
         stop.tap()
