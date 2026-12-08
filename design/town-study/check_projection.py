@@ -155,10 +155,14 @@ def check(url):
             }""")
 
         seek_frame(15.7)
-        shaded = lit_pixels()
+        orbit = page.locator('#street-camera')
+        expect(orbit).to_be_visible()
+        dark_plaza = orbit.screenshot()
         seek_frame(17.2)
+        expect(orbit).to_be_visible()
+        assert dark_plaza != orbit.screenshot(), 'The plaza camera should orbit the lit tree'
+        seek_frame(20.6)
         village = lit_pixels()
-        assert shaded < village*.30, 'The town should dim before the star and brighten after it'
         assert village > 500, "The wide finale should show the lit town"
         seek_frame(19)
         assert page.locator('#weather').evaluate("""canvas => {

@@ -1,4 +1,5 @@
-import {residentWalks,drawResident} from './residents.js?v=3';
+import {snowBanks,bankSize} from './bough-snow.js';
+import {residentWalks,drawResident} from './residents.js?v=4';
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=2';
 import {ornaments} from './tree-trimmings.js?v=2';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
@@ -10,7 +11,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=21';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=22';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -48,7 +49,7 @@ function prepareResidents(){
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=13').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  import('./lane/street.js?v=15').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -205,7 +206,7 @@ function drawTree(t,count,power,film) {
     const x=cx+(p.x+p.z)*h*.70,y=base-p.y*h+(p.x-p.z)*h*.20;
     const on=count/town.ornaments.length>=p.y;
     ctx.save();ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(p.scale,p.scale);
-    if(on)radial(0,0,p.bow?11:8,p.bow?7:8,[[0,'#ffe0a2be'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
+    if(on)radial(0,0,p.bow?14:11,p.bow?10:11,[[0,'#ffdd9de5'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
     if(p.bow){
       const folds=ctx.createLinearGradient(-8,-3,8,3);
       folds.addColorStop(0,on?'#ef8b68':'#5a3331');folds.addColorStop(.35,on?'#9a2e39':'#392729');
@@ -297,14 +298,26 @@ function settledFrames(depth){
   const tree=winterFrames['tree-occlusion']??=snowCanvas(images['tree-occlusion']);
   const brush=tree.getContext('2d');
   brush.clearRect(0,0,tree.width,tree.height);brush.drawImage(images['tree-occlusion'],0,0);
-  brush.save();brush.globalCompositeOperation='source-in';brush.drawImage(winterFrames.ground,0,0);brush.restore();
-  const powder=winterFrames.treePowder??=snowCanvas(images['tree-snow']);
-  const powderBrush=powder.getContext('2d');
-  powderBrush.clearRect(0,0,powder.width,powder.height);
-  powderBrush.drawImage(images['tree-snow'],0,0);
-  powderBrush.save();powderBrush.globalCompositeOperation='destination-in';
-  powderBrush.fillStyle=mask;powderBrush.fillRect(0,0,powder.width,powder.height);powderBrush.restore();
-  brush.drawImage(powder,0,0);
+  brush.save();brush.globalCompositeOperation='source-atop';
+  const [cx,base]=town.tree, h=base-town.star[1];
+  // Back banks sit behind the opaque needles of nearer tiers.
+  for(const {center,vertices,shades,delay} of snowBanks){
+    if(center[0]<center[2]-.025)continue;
+    const size=bankSize(depth,delay);
+    if(!size)continue;
+    for(let k=0;k<vertices.length;k+=3){
+      const tone=Math.round(53+121*shades[k/3]);
+      brush.fillStyle='rgb('+tone+' '+(tone+1)+' '+tone+')';
+      brush.beginPath();
+      for(let j=0;j<3;j++){
+        const [x,y,z]=vertices[k+j].map((v,axis)=>center[axis]+(v-center[axis])*size);
+        const px=cx+(x+z)*h*.70,py=base-y*h+(x-z)*h*.20;
+        if(j===0)brush.moveTo(px,py);else brush.lineTo(px,py);
+      }
+      brush.closePath();brush.fill();
+    }
+  }
+  brush.restore();
   previousDepth=depth;
   return winterFrames;
 }
@@ -320,18 +333,25 @@ function paint(t) {
   applauseSnow=film && !motion.matches ? .86*clamp((ms-18150)/480)*(1-clamp((ms-19500)/700)) : 0;
   const sales = film ? state.sales : salesAt(t);
   const residents=walks.poses(sales,film?filmWalkStart+ms:t+walkOffset,motion.matches);
-  if(film && ms>=15700){
-    const stopped=walks.poses(sales,filmWalkStart+15700,motion.matches);
+  if(film && ms>=13550){
     const [tx,tz]=route.world(town.tree);
-    for(const r of stopped){
-      const dx=tx-r.x,dz=tz-r.z,dist=Math.hypot(dx,dz);
-      if(dist>5.6 || dist<.01)continue;
-      const turn=clamp((ms-15700-r.id%3*85)/400);
-      const delta=Math.atan2(dx*r.dz-dz*r.dx,dx*r.dx+dz*r.dz);
-      const angle=Math.atan2(r.dx,r.dz)+delta*turn;
-      residents[r.id]={...r,dx:Math.sin(angle),dz:Math.cos(angle),swing:r.swing*(1-turn),
-        cheer:ease((ms-16200-r.id%4*130)/480)*(1-clamp((ms-19150)/680)),
-        handSide:r.p[0]<town.tree[0]?1:-1};
+    const nearby=walks.poses(sales,filmWalkStart+13550,motion.matches)
+      .map(r=>({r,dist:Math.hypot(tx-r.x,tz-r.z)}))
+      .filter(({dist})=>dist>2.08 && dist<4.4)
+      .sort((a,b)=>a.dist-b.dist);
+    const spots=[];
+    for(const {r,dist} of nearby){
+      const dx=(tx-r.x)/dist,dz=(tz-r.z)/dist;
+      const radius=Math.min(dist,2.23+.10*(r.id%3));
+      const endX=tx-dx*radius,endZ=tz-dz*radius;
+      if(spots.some(([x,z])=>Math.hypot(x-endX,z-endZ)<.31))continue;
+      spots.push([endX,endZ]);
+      const progress=clamp((ms-13550)/(840+850*(dist-radius)));
+      const along=progress*progress*(3-2*progress);
+      const x=r.x+(endX-r.x)*along,z=r.z+(endZ-r.z)*along;
+      const angle=Math.atan2(r.dx,r.dz)+Math.atan2(dx*r.dz-dz*r.dx,dx*r.dx+dz*r.dz)*clamp(progress*4);
+      residents[r.id]={...r,x,z,p:route.map([x,z]),dx:Math.sin(angle),dz:Math.cos(angle),
+        swing:motion.matches?0:Math.sin((ms-13550)*.008+r.id)*clamp((1-progress)*5)};
     }
   }
   if(lane){
@@ -394,9 +414,9 @@ function paint(t) {
       if(ignition){
         const [x,y]=town.tree,h=y-town.star[1];
         ctx.save();ctx.globalAlpha=ignition;ctx.globalCompositeOperation='screen';
-        radial(x,y-8,76,23,[[0,'#ffdc95b0'],[.48,'#ffc06b69'],[1,'#ffab5000']]);
+        radial(x,y-8,76,23,[[0,'#ffdc9570'],[.48,'#ffc06b69'],[1,'#ffab5000']]);
         ctx.globalAlpha=ignition;
-        radial(x,y-h*.45,50,h*.62,[[0,'#ffe4a9ad'],[.5,'#ffcb797b'],[1,'#ef9e4700']]);
+        radial(x,y-h*.45,50,h*.62,[[0,'#ffe4a95a'],[.5,'#ffcb7942'],[1,'#ef9e4700']]);
         ctx.restore();
       }
       drawTree(t,count,treePower,film);
@@ -427,6 +447,12 @@ function paint(t) {
     drawGiftStar(ctx,town,(t-burstStart)/1250);
   }
   drawVillageGlow(ctx,shot,town);
+  if(shot.orbit && !lane){
+    for(const [i,[x,y]] of town.ornaments.entries()){
+      const pulse=motion.matches?.65:Math.max(0,Math.sin(shot.seconds*3.1+i*2.4))**4;
+      if(pulse>.1)radial(x,y,3+4*pulse,3+4*pulse,[[0,'#fff8d9'],[.32,'#ffdb9f'],[1,'#ffbc6600']]);
+    }
+  }
   drawSky(ctx,shot,W,H);
   drawStudyCue(ctx,shot,starStudy);
   drawRisingStar(ctx,studyStar(shot,starStudy),false);
@@ -616,7 +642,7 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','tree-snow','roadside-snow','residents'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','roadside-snow','residents'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);

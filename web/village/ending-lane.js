@@ -2,6 +2,7 @@ import {residentModel} from './resident-model.js';
 // Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
 import {tiers,ornaments,garlands,bulbs} from '../../docs/village/town/tree-trimmings.js';
+import {snowBanks,bankSize} from '../../docs/village/town/bough-snow.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const mat = color => new T.MeshStandardMaterial({color,roughness:1,flatShading:true});
@@ -26,7 +27,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
   renderer.domElement.style.removeProperty('display');renderer.domElement.hidden=true;
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,16/9,.035,42);
   scene.background=new T.Color(0x322b30); scene.fog=new T.FogExp2(0x322b30,.069);
-  scene.add(new T.HemisphereLight(0xffe6c9,0x665350,.80));
+  const ambient=new T.HemisphereLight(0xffe6c9,0x665350,.80);scene.add(ambient);
   const moon=new T.DirectionalLight(0xffdbb4,1.20);moon.position.set(-4,8,-4);scene.add(moon);
   const pine=mat(0x254238), pineTip=mat(0x395347),wood=mat(0x463630);
   const cone=new T.ConeGeometry(1,1,11),cube=new T.BoxGeometry(1,1,1);
@@ -48,14 +49,14 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
       const tip=polar(mid,-.48+.045*jitter,1+.052*jitter);
       const left=polar(a,-.35+.028*jitter,.83);
       const right=polar(b,-.34-.024*jitter,.84);
-      const ridge=polar(mid,-.05,.53), summit=polar(mid,.50,.014);
+      const ridge=polar(mid,-.26,.53), summit=polar(mid,.50,.014);
       triangle(left,ridge,tip,0x36503d);triangle(tip,ridge,right,0x2c4637);
       triangle(left,summit,ridge,0x344e3d);triangle(ridge,summit,right,0x294837);
       triangle(left,tip,right,0x233a30);
       // Fine side shoots catch small pools of light without a noisy needle texture.
       for(const side of [-1,1]){
-        const root=polar(mid+side*.10,-.04,.53);
-        const shoulder=polar(mid+side*.16,-.18,.66);
+        const root=polar(mid+side*.10,-.24,.53);
+        const shoulder=polar(mid+side*.16,-.29,.66);
         const bud=polar(mid+side*.23,-.37+.025*jitter,.84);
         triangle(root,shoulder,bud,side<0?0x3b5441:0x304c39);
       }
@@ -65,7 +66,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
     return geo;
   }
-  const firBranches=new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true,side:T.DoubleSide});
+  const firBranches=new T.MeshStandardMaterial({emissive:0x0c1d16,vertexColors:true,roughness:1,flatShading:true,side:T.DoubleSide});
   function fir(x,z,h,trimmed=false){
     const trunk=mesh(scene,cube,wood,x,h*.12,z);trunk.scale.set(h*.054,h*.24,h*.054);
     tiers.forEach(({middle,height,radius},i)=>{
@@ -99,14 +100,27 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
         shader.fragmentShader='uniform sampler2D bankMap; uniform mat3 bankProjection;\n'+shader.fragmentShader;
         weight+='*texture2D(bankMap,(bankProjection*vec3(vSnowGround/.72,1.)).xy).a';
       }
-      if(receiver==='branches')weight+='*smoothstep(.046,.081,vColor.g)';
       shader.fragmentShader='varying vec2 vSnowGround; uniform sampler2D snowMap; uniform vec3 snowTint;\n'+
         shader.fragmentShader.replace('#include <color_fragment>',
           '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,snowTint,texture2D(snowMap,vSnowGround).a*'+weight+');');
     };
     material.customProgramCacheKey=()=>receiver+amount;
   }
-  snowSurface(firBranches,.87,'branches');
+  // Snow gets its own edge, shadow and thickness. Needle materials stay green.
+  const powder=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const branchBanks=snowBanks.map(({center,vertices,shades,delay})=>{
+    const geometry=new T.BufferGeometry(),coords=[],colors=[];
+    for(const [index,v] of vertices.entries()){
+      coords.push(...v.map((n,j)=>(n-center[j])*treeHeight));
+      const tone=shades[Math.floor(index/3)];
+      const color=new T.Color().setRGB(.64*tone,.63*tone,.60*tone);
+      colors.push(color.r,color.g,color.b);
+    }
+    geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const bank=mesh(scene,geometry,powder,tx+center[0]*treeHeight,center[1]*treeHeight,tz+center[2]*treeHeight);
+    return {bank,delay};
+  });
   snowSurface(pine,.42);
   snowSurface(pineTip,.60);
   const plazaBulbs=[],sprig=new T.ConeGeometry(.66,1,5);
@@ -255,8 +269,20 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     const light=new T.Points(bulbPositions,new T.PointsMaterial({map:halo,size,color,opacity,
       transparent:true,depthWrite:false,blending}));scene.add(light);
   };
-  lampPoints(.24,0xffc360,.9,T.AdditiveBlending);
+  lampPoints(.31,0xffc360,.95,T.AdditiveBlending);
   lampPoints(.077,0xfff2cb,1,T.NormalBlending);
+  const sparkleMap=texture(64,(c,n)=>{
+    const h=n/2;c.translate(h,h);c.fillStyle='#fff4cf';c.beginPath();c.moveTo(0,-h);
+    for(let i=0;i<4;i++){c.quadraticCurveTo(2,-2,h,0);c.rotate(Math.PI/2);}
+    c.closePath();c.fill();
+  });
+  const sparkles=bulbs.filter((_,i)=>i%4===0).map(p=>{
+    const sprite=new T.Sprite(new T.SpriteMaterial({map:sparkleMap,color:0xffe9ac,transparent:true,
+      blending:T.AdditiveBlending,depthWrite:false}));
+    sprite.position.copy(treePoint(p));scene.add(sprite);return sprite;
+  });
+  const topper=new T.Sprite(sparkles[0].material.clone());
+  topper.position.set(tx,treeHeight+.08,tz);scene.add(topper);
   const lampMetal=mat(0x3b3730), lamps=[];
   for(const l of town.lamps){
     const [x,z]=world(l.base);
@@ -368,6 +394,9 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
       const snow=Math.min(1,state.gifts/150);
       if(snow!==lastDepth){
         settleRoads(snow);
+        for(const {bank,delay} of branchBanks){
+          const size=bankSize(snow,delay);bank.visible=size>0;bank.scale.setScalar(size);
+        }
         const c=snowMap.image.getContext('2d');c.clearRect(0,0,128,128);
         c.fillStyle=maskAtDepth(snow);c.fillRect(0,0,128,128);snowMap.needsUpdate=true;lastDepth=snow;
       }
@@ -383,14 +412,27 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
         l.aura.visible=l.pool.visible=state.sales>=l.step;
         l.glass.material.emissive.setHex(l.aura.visible?0xffd494:0);
       }
-      for(const {material,height,reflection} of decorations){
-        const warmth=Math.min(1,Math.max(0,(snow-height+.04)/.08));
-        material.emissiveIntensity=warmth;reflection.visible=warmth>.45;
-      }
-      treeWash.intensity=5.2*snow;
-      bulbPositions.setDrawRange(0,Math.round(bulbs.length*snow));
-
     }
+    const orbit=shot.orbit>0, light=Math.max(lastDepth,shot.orbit);
+    ambient.intensity=.8*(1-shot.shade*.98);
+    moon.intensity=1.2*(1-shot.shade);
+    for(const [i,{material,height,reflection}] of decorations.entries()){
+      const warmth=Math.min(1,Math.max(0,(light-height+.04)/.08));
+      const pulse=orbit && !shot.reduced?.5+.5*Math.sin(shot.seconds*3+i*2.4):0;
+      material.emissiveIntensity=warmth*(1.6+1.1*shot.orbit+pulse);
+      reflection.visible=warmth>.18;
+      reflection.scale.setScalar((height<.45?.36:.29)*(1+.22*pulse));
+    }
+    treeWash.intensity=1.55*light+shot.orbit*.68;
+    bulbPositions.setDrawRange(0,Math.round(bulbs.length*light));
+    sparkles.forEach((star,i)=>{
+      star.visible=orbit;
+      if(!orbit)return;
+      const pulse=shot.reduced?.55:Math.max(0,Math.sin(shot.seconds*3.5+i*2.4))**3;
+      star.scale.setScalar(.05+.23*pulse);star.material.opacity=shot.orbit*(.32+.68*pulse);
+    });
+    topper.visible=orbit && shot.burst>0;
+    topper.scale.setScalar(.55*shot.burst);topper.material.opacity=shot.orbit;
     for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.burst>0;
     for(const {path,strips,tip,pool} of trails){
       const distance=path.total*path.progress(shot.seconds*1000);
@@ -408,12 +450,18 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     const lastLeg=route.legs.at(-1);
     const approach=shot.reduced?0:Math.max(0,(d-lastLeg.start)/(lastLeg.end-lastLeg.start));
     const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
-    const [eyeX,eyeZ]=route.at(eyeDistance);
+    let [eyeX,eyeZ]=route.at(eyeDistance);
     camera.position.set(eyeX,.52,eyeZ);
     const target=route.at(Math.max(0,eyeDistance)+1.65);
     // Keep the ground-level light in the lower third through the final approach.
     camera.lookAt(target[0],.27+.40*approach,target[1]);
-    const fov=51+10*approach;
+    if(orbit){
+      const arc=shot.reduced?0:Math.min(1,Math.max(0,(shot.seconds-13.55)/6.9));
+      const angle=2.14+.60*arc;
+      eyeX=tx+5.85*Math.cos(angle);eyeZ=tz+5.85*Math.sin(angle);
+      camera.position.set(eyeX,3.45,eyeZ);camera.lookAt(tx,1.53,tz);
+    }
+    const fov=orbit?54:51+10*approach;
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.updateMatrixWorld();
     walkFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

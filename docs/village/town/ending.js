@@ -4,7 +4,8 @@ function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
-  const laneFade=smooth(part(ms,1500,2600))*(1-smooth(part(ms,11900,13100)));
+  const orbit=smooth(part(ms,13550,14500))*(1-smooth(part(ms,19800,20500)));
+  const streetFade=smooth(part(ms,1500,2600))*(1-smooth(part(ms,11900,13100)));
   // Let the moving front and the street camera share one exterior-to-plaza clock.
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
@@ -29,7 +30,7 @@ export function endingShot(ms, town, reduced, route) {
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
-  return {laneFade,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  return {orbit,laneFade:Math.max(orbit,streetFade),seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
