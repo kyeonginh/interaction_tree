@@ -284,7 +284,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     sprite.position.copy(treePoint(p));scene.add(sprite);return sprite;
   });
   const {star:topper,shell}=treeTopper();
-  topper.rotation.y=1.24;
+  topper.rotation.y=2.12;
   scene.add(topper);
   const aura=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffd88e,transparent:true,
     depthWrite:false,blending:T.AdditiveBlending,fog:false}));
@@ -445,9 +445,9 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     topper.position.set(tx+.8*lift,treeHeight+.20+11*lift,tz);
     const pop=shot.reduced?0:Math.sin(Math.PI*shot.burst);
     topper.scale.setScalar(Math.min(1,shot.burst*5)*Math.min(1,(1-shot.flight)/.12));
-    shell.emissiveIntensity=.48+.75*pop;
-    aura.visible=topper.visible;aura.position.copy(topper.position);aura.scale.setScalar(1.35+1.5*pop);
-    aura.material.opacity=shot.orbit*(.35+.60*pop)*topper.scale.x;
+    shell.color.setScalar(1+.30*pop);
+    aura.visible=topper.visible;aura.position.copy(topper.position);aura.scale.setScalar(1.9+.75*pop);
+    aura.material.opacity=shot.orbit*(.57+.35*pop)*topper.scale.x;
     tail.visible=orbit && shot.flight>0;
     const length=1.65*Math.min(1,shot.flight*3);
     tail.position.copy(topper.position);tail.position.y-=length*.48;
@@ -472,8 +472,13 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     let [eyeX,eyeZ]=route.at(eyeDistance);
     const camera=orbit?plazaCamera:streetCamera;
     if(orbit){
-      const elapsed=Math.max(0,shot.seconds-12.7);
-      const angle=-.78+(shot.reduced?0:elapsed*.32);
+      // Ease to a stop as the topper ignites, then make one slow reveal.
+      // Both moves finish before the camera begins following the meteor.
+      const easeBetween=(from,to)=>{
+        const t=Math.max(0,Math.min(1,(shot.seconds-from)/(to-from)));
+        return t*t*(3-2*t);
+      };
+      const angle=-.78+(shot.reduced?0:.105*easeBetween(12.7,15.5)+.235*easeBetween(17.3,20.15));
       const rise=shot.flight*shot.flight*(2-shot.flight);
       const settle=Math.min(1,shot.flight*3);
       const targetY=1.34+11*rise+1.9*settle*settle*(3-2*settle);

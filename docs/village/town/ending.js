@@ -168,6 +168,7 @@ export function drawRisingStar(ctx, shot, rays=true) {
   const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
   for(const [p,c] of [[0,'#fff9e4'],[.1,'#fff5d9'],[.24,'#f9d29ca8'],[.55,'#ffbf742c'],[1,'#ffd48d00']]) halo.addColorStop(p,c);
   ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,radius*2,radius*2);
+  starShape(ctx,10*(1-.45*flight));
   ctx.restore();
 }
 
