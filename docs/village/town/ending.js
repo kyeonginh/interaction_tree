@@ -13,19 +13,19 @@ export function endingShot(ms, town, reduced, route) {
   const shade=(reduced?.22:.66)*smooth(part(ms,14200,15680))*
     (1-smooth(part(ms,16680,reduced?17600:17020)));
   const bloom=smooth(part(ms,16680,reduced?17700:17140));
-  const flight=part(ms,17500,21800);
-  const credits=part(ms,21800,37800);
+  const flight=part(ms,20200,24200);
+  const credits=part(ms,24200,37800);
   const [sx,top]=town.star;
   const rise=flight*flight*(2-flight);
   const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
   const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,11600,13100)));
-  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,16500,17300)));
+  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,19700,20900)));
   const plazaY=(town.tree[1]+top)/2;
-  const ascent=smooth(part(ms,17100,19500));
+  const ascent=smooth(part(ms,19900,22300));
   const follow=1-(1-rise)**1.35;
-  const zoom=reduced?1.22:1.22+.52*track+.58*plaza+.35*ascent-.15*flight;
+  const zoom=reduced?1.22:1.22+.52*track+1.85*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
@@ -133,7 +133,7 @@ export function drawSky(ctx, shot, w, h) {
     ctx.translate(0,-1024);ctx.drawImage(sky,0,0);
   }
   // The figure appears a beat after the meteor fades, then dissolves before the roll.
-  const reveal=smooth(part(shot.seconds,21.5,22.7))*(1-smooth(part(shot.seconds,24.8,26.6)));
+  const reveal=smooth(part(shot.seconds,24.1,25.3))*(1-smooth(part(shot.seconds,26.1,27.6)));
   if(reveal>0){
     ctx.globalAlpha=reveal;
     paintReindeer(ctx,w);

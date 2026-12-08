@@ -116,9 +116,21 @@ export function residentWalks(town,route,plan){
 }
 
 export function drawResident(ctx,sheet,r){
-  const dir=Math.abs(r.dx)>.5?(r.dx>0?1:3):(r.dz>0?0:2);
+  const dir=Math.abs(r.dx)>Math.abs(r.dz)?(r.dx>0?1:3):(r.dz>0?0:2);
   const pose=r.swing<-.35?0:r.swing>.35?2:1;
   const size=36*r.scale/.32,[x,y]=r.p;
   ctx.fillStyle='#2b201d66';ctx.beginPath();ctx.ellipse(x,y,3.4,1.4,0,0,Math.PI*2);ctx.fill();
   ctx.drawImage(sheet,(dir*3+pose)*64,(r.id%14)*64,64,64,x-size/2,y-size*.78-.3*Math.abs(r.swing),size,size);
+  if(r.cheer>0){
+    const side=r.handSide,up=r.cheer,shoulder=y-size*.28;
+    ctx.save();ctx.lineCap='round';
+    for(const sign of (r.id%3===0?[-side,side]:[side])){
+      const handX=x+sign*(3+2.5*up), handY=shoulder+3-9*up;
+      ctx.strokeStyle=residentCoat(r.id);ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.moveTo(x+sign*2,shoulder);
+      ctx.lineTo(x+sign*4,shoulder+2-up*3);ctx.lineTo(handX,handY);ctx.stroke();
+      ctx.fillStyle='#d7ae87';ctx.beginPath();ctx.arc(handX,handY,1.15,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
 }

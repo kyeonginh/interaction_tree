@@ -1,4 +1,4 @@
-import {residentWalks,drawResident} from './residents.js?v=2';
+import {residentWalks,drawResident} from './residents.js?v=3';
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=2';
 import {ornaments} from './tree-trimmings.js?v=2';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
@@ -10,7 +10,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=20';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=21';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -308,7 +308,7 @@ function settledFrames(depth){
   previousDepth=depth;
   return winterFrames;
 }
-let filmSnow=0;
+let filmSnow=0, applauseSnow=0;
 function paint(t) {
   const ms=filmTime(t);
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
@@ -317,8 +317,23 @@ function paint(t) {
   const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
   filmSnow=depth*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
+  applauseSnow=film && !motion.matches ? .86*clamp((ms-18150)/480)*(1-clamp((ms-19500)/700)) : 0;
   const sales = film ? state.sales : salesAt(t);
   const residents=walks.poses(sales,film?filmWalkStart+ms:t+walkOffset,motion.matches);
+  if(film && ms>=15700){
+    const stopped=walks.poses(sales,filmWalkStart+15700,motion.matches);
+    const [tx,tz]=route.world(town.tree);
+    for(const r of stopped){
+      const dx=tx-r.x,dz=tz-r.z,dist=Math.hypot(dx,dz);
+      if(dist>5.6 || dist<.01)continue;
+      const turn=clamp((ms-15700-r.id%3*85)/400);
+      const delta=Math.atan2(dx*r.dz-dz*r.dx,dx*r.dx+dz*r.dz);
+      const angle=Math.atan2(r.dx,r.dz)+delta*turn;
+      residents[r.id]={...r,dx:Math.sin(angle),dz:Math.cos(angle),swing:r.swing*(1-turn),
+        cheer:ease((ms-16200-r.id%4*130)/480)*(1-clamp((ms-19150)/680)),
+        handSide:r.p[0]<town.tree[0]?1:-1};
+    }
+  }
   if(lane){
     lane.canvas.hidden=shot.laneFade===0;
     if(shot.laneFade>0){
@@ -337,7 +352,8 @@ function paint(t) {
   drawBedFaces(ctx,bed.floor,route,depth);
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
-  const count = litOrnaments(state.gifts);
+  const ignition=film?clamp((ms-15700)/530):0;
+  const count=Math.max(litOrnaments(state.gifts),Math.round(town.ornaments.length*ignition));
   const treePower = Math.max(.62, film ? 0 : giftLightAt(t));
   if(count){
     ctx.save();
@@ -375,6 +391,14 @@ function paint(t) {
     }
     if(b.kind==='tree'){
       ctx.drawImage(settledScene['tree-occlusion'],0,0);
+      if(ignition){
+        const [x,y]=town.tree,h=y-town.star[1];
+        ctx.save();ctx.globalAlpha=ignition;ctx.globalCompositeOperation='screen';
+        radial(x,y-8,76,23,[[0,'#ffdc95b0'],[.48,'#ffc06b69'],[1,'#ffab5000']]);
+        ctx.globalAlpha=ignition;
+        radial(x,y-h*.45,50,h*.62,[[0,'#ffe4a9ad'],[.5,'#ffcb797b'],[1,'#ef9e4700']]);
+        ctx.restore();
+      }
       drawTree(t,count,treePower,film);
       const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
       if(gathered && shot.burst<1){
@@ -461,7 +485,7 @@ function drawDrift(t, amount) {
 }
 let lastDriftFrame = -Infinity;
 function snowfall(t) {
-  const storm=film ? 0 : stormAt(t);
+  const storm=film ? applauseSnow : stormAt(t);
   const drift = motion.matches ? 0 : film ? filmSnow : clamp(state.gifts/150);
   if(drift && !storm && !canvas.style.filter && t-lastDriftFrame<40) return true;
   if(storm || drift || lastWeather) weather.clearRect(0,0,W,H);
@@ -471,7 +495,7 @@ function snowfall(t) {
   }
   if(storm){
     snowSheets ??= [snowSheet(568,240,.85,2.6,74),snowSheet(668,160,2.3,5.6,310),snowSheet(825,77,5.4,11.5,940)];
-    const seconds=t/1000;
+    const seconds=(film?filmTime(t):t)/1000;
     weather.fillStyle='rgba(29,28,26,'+.09*storm+')';
     weather.fillRect(0,0,W,H);
     for(let i=0;i<snowSheets.length;i++){

@@ -58,7 +58,7 @@ def check(url):
           }
           const flash=endingShot(16000,town,false,route);
           if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
-          const launch=endingShot(18000,town,false,route);
+          const launch=endingShot(21000,town,false,route);
           if(!launch.flight || launch.credits)throw Error('Meteor should precede the credits');
           const canvas=document.createElement('canvas');
           canvas.width=town.width; canvas.height=town.height;
@@ -160,7 +160,12 @@ def check(url):
         village = lit_pixels()
         assert shaded < village*.30, 'The town should dim before the star and brighten after it'
         assert village > 500, "The wide finale should show the lit town"
-        for seconds in (15.8,22.6,23,24.5,26.5):
+        seek_frame(19)
+        assert page.locator('#weather').evaluate("""canvas => {
+            const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+            return data.some((v,i)=>i%4===3 && v>100);
+        }"""), 'Large snow should follow the audience reaction'
+        for seconds in (15.8,17.8,20.3,22.6,23,24.5,26.5):
             seek_frame(seconds)
             assert page.locator('#weather').evaluate('''c => {
                 const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
@@ -172,7 +177,7 @@ def check(url):
         for label in ('400 guests joined us tonight.', '295 purchases lit up the streets.', '123 donations brought snow to the village.'):
             expect(page.locator('#totals')).to_contain_text(label)
         positions = []
-        for seconds in (21.9, 30.7, 34.7, 38):
+        for seconds in (24.3, 30.7, 34.7, 38):
             seek_frame(seconds)
             positions.append(page.locator('.roll').bounding_box())
         assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))
