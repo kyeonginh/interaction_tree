@@ -4,15 +4,15 @@ function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
-  const orbit=smooth(part(ms,13550,14500))*(1-smooth(part(ms,19800,20500)));
+  const orbit=smooth(part(ms,12700,13650))*(1-smooth(part(ms,24200,24700)));
   const streetFade=smooth(part(ms,1500,2600))*(1-smooth(part(ms,11900,13100)));
   // Let the moving front and the street camera share one exterior-to-plaza clock.
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
-  const burst=part(ms,15700,16400);
+  const burst=part(ms,15700,reduced?16400:15940);
   // Leave the rising candles exposed against the shaded town before the lights return.
   const shade=(reduced?.22:.66)*smooth(part(ms,14200,15680))*
-    (1-smooth(part(ms,16680,reduced?17600:17020)));
+    (1-smooth(part(ms,17400,reduced?18400:19400)));
   const bloom=smooth(part(ms,16680,reduced?17700:17140));
   const flight=part(ms,20200,24200);
   const credits=part(ms,24200,37800);

@@ -1,3 +1,4 @@
+import {treeTopper} from './tree-topper.js';
 import {residentModel} from './resident-model.js';
 // Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
@@ -25,7 +26,8 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
   renderer.setSize(1024,576,false);
   renderer.domElement.id='street-camera';renderer.domElement.setAttribute('aria-hidden','true');
   renderer.domElement.style.removeProperty('display');renderer.domElement.hidden=true;
-  const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,16/9,.035,42);
+  const scene=new T.Scene(), streetCamera=new T.PerspectiveCamera(51,16/9,.035,42);
+  const plazaCamera=new T.OrthographicCamera(-5.35,5.35,3.01,-3.01,.1,60);
   scene.background=new T.Color(0x322b30); scene.fog=new T.FogExp2(0x322b30,.069);
   const ambient=new T.HemisphereLight(0xffe6c9,0x665350,.80);scene.add(ambient);
   const moon=new T.DirectionalLight(0xffdbb4,1.20);moon.position.set(-4,8,-4);scene.add(moon);
@@ -281,8 +283,15 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
       blending:T.AdditiveBlending,depthWrite:false}));
     sprite.position.copy(treePoint(p));scene.add(sprite);return sprite;
   });
-  const topper=new T.Sprite(sparkles[0].material.clone());
-  topper.position.set(tx,treeHeight+.08,tz);scene.add(topper);
+  const {star:topper,shell}=treeTopper();
+  topper.rotation.y=1.24;
+  scene.add(topper);
+  const aura=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffd88e,transparent:true,
+    depthWrite:false,blending:T.AdditiveBlending,fog:false}));
+  scene.add(aura);
+  const tail=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffcc78,transparent:true,
+    depthWrite:false,fog:false,blending:T.AdditiveBlending}));
+  scene.add(tail);
   const lampMetal=mat(0x3b3730), lamps=[];
   for(const l of town.lamps){
     const [x,z]=world(l.base);
@@ -432,7 +441,17 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
       star.scale.setScalar(.05+.23*pulse);star.material.opacity=shot.orbit*(.32+.68*pulse);
     });
     topper.visible=orbit && shot.burst>0;
-    topper.scale.setScalar(.55*shot.burst);topper.material.opacity=shot.orbit;
+    const lift=shot.flight*shot.flight*(2-shot.flight);
+    topper.position.set(tx+.8*lift,treeHeight+.20+11*lift,tz);
+    const pop=shot.reduced?0:Math.sin(Math.PI*shot.burst);
+    topper.scale.setScalar(Math.min(1,shot.burst*5)*Math.min(1,(1-shot.flight)/.12));
+    shell.emissiveIntensity=.48+.75*pop;
+    aura.visible=topper.visible;aura.position.copy(topper.position);aura.scale.setScalar(1.35+1.5*pop);
+    aura.material.opacity=shot.orbit*(.35+.60*pop)*topper.scale.x;
+    tail.visible=orbit && shot.flight>0;
+    const length=1.65*Math.min(1,shot.flight*3);
+    tail.position.copy(topper.position);tail.position.y-=length*.48;
+    tail.scale.set(.095,length,1);tail.material.opacity=shot.orbit*topper.scale.x;
     for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.burst>0;
     for(const {path,strips,tip,pool} of trails){
       const distance=path.total*path.progress(shot.seconds*1000);
@@ -451,23 +470,31 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     const approach=shot.reduced?0:Math.max(0,(d-lastLeg.start)/(lastLeg.end-lastLeg.start));
     const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
     let [eyeX,eyeZ]=route.at(eyeDistance);
-    camera.position.set(eyeX,.52,eyeZ);
-    const target=route.at(Math.max(0,eyeDistance)+1.65);
-    // Keep the ground-level light in the lower third through the final approach.
-    camera.lookAt(target[0],.27+.40*approach,target[1]);
+    const camera=orbit?plazaCamera:streetCamera;
     if(orbit){
-      const arc=shot.reduced?0:Math.min(1,Math.max(0,(shot.seconds-13.55)/6.9));
-      const angle=2.14+.60*arc;
-      eyeX=tx+5.85*Math.cos(angle);eyeZ=tz+5.85*Math.sin(angle);
-      camera.position.set(eyeX,3.45,eyeZ);camera.lookAt(tx,1.53,tz);
+      const elapsed=Math.max(0,shot.seconds-12.7);
+      const angle=-.78+(shot.reduced?0:elapsed*.32);
+      const rise=shot.flight*shot.flight*(2-shot.flight);
+      const settle=Math.min(1,shot.flight*3);
+      const targetY=1.34+11*rise+1.9*settle*settle*(3-2*settle);
+      eyeX=tx+10*Math.cos(angle);eyeZ=tz+10*Math.sin(angle);
+      camera.position.set(eyeX,targetY+7.6-9*rise,eyeZ);
+      camera.lookAt(tx+.64*rise,targetY,tz);
+      scene.fog.density=.017+.028*shot.shade+.13*rise;
+      scene.background.setHex(0x322b30).lerp(new T.Color(0x1c191e),rise);scene.fog.color.copy(scene.background);
+    }else{
+      scene.background.setHex(0x322b30);scene.fog.color.copy(scene.background);scene.fog.density=.069;
+      camera.position.set(eyeX,.52,eyeZ);
+      const target=route.at(Math.max(0,eyeDistance)+1.65);
+      camera.lookAt(target[0],.27+.40*approach,target[1]);
+      const fov=51+10*approach;
+      if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     }
-    const fov=orbit?54:51+10*approach;
-    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.updateMatrixWorld();
     walkFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const r of residents){
       walkBounds.center.set(r.x,.2,r.z);
-      const nearby=Math.hypot(r.x-eyeX,r.z-eyeZ)<16 && walkFrustum.intersectsSphere(walkBounds);
+      const nearby=(orbit || Math.hypot(r.x-eyeX,r.z-eyeZ)<16) && walkFrustum.intersectsSphere(walkBounds);
       if(!figures || (!nearby && !walkers[r.id]))continue;
       if(!walkers[r.id]){
         const walker=residentModel(figures[r.id%2],r.id);

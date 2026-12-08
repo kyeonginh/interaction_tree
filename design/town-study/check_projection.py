@@ -161,7 +161,10 @@ def check(url):
         seek_frame(17.2)
         expect(orbit).to_be_visible()
         assert dark_plaza != orbit.screenshot(), 'The plaza camera should orbit the lit tree'
-        seek_frame(20.6)
+        for second in (19.5,20.6,22.5):
+            seek_frame(second)
+            expect(orbit).to_have_css('opacity','1')
+        seek_frame(13)
         village = lit_pixels()
         assert village > 500, "The wide finale should show the lit town"
         seek_frame(19)

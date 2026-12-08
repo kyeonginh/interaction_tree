@@ -1,3 +1,4 @@
+import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=4';
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=2';
@@ -11,7 +12,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=22';
+import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=23';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -36,9 +37,10 @@ const purchaseLimit = Number(byId('sales').max);
 let playing=false, film=false, elapsed=0, started=0;
 const seek=byId('ending-seek');
 let route,planters,bed,walks,plan;
+let assembly;
 let walkOffset=0,filmWalkStart=0,lastWalkFrame=-Infinity;
 function beginFilm(){
-  if(!film)filmWalkStart=performance.now()+walkOffset;
+  if(!film){filmWalkStart=performance.now()+walkOffset;assembly=undefined;}
   film=true;
 }
 let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
@@ -49,7 +51,7 @@ function prepareResidents(){
 function prepareLane(){
   if(lanePending || !town) return;
   lanePending=true;
-  import('./lane/street.js?v=15').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  import('./lane/street.js?v=16').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
   }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
 }
@@ -332,28 +334,11 @@ function paint(t) {
   filmSnow=depth*(1-clamp((ms-14400)/1250))*(lane?1-shot.laneFade:1);
   applauseSnow=film && !motion.matches ? .86*clamp((ms-18150)/480)*(1-clamp((ms-19500)/700)) : 0;
   const sales = film ? state.sales : salesAt(t);
-  const residents=walks.poses(sales,film?filmWalkStart+ms:t+walkOffset,motion.matches);
-  if(film && ms>=13550){
-    const [tx,tz]=route.world(town.tree);
-    const nearby=walks.poses(sales,filmWalkStart+13550,motion.matches)
-      .map(r=>({r,dist:Math.hypot(tx-r.x,tz-r.z)}))
-      .filter(({dist})=>dist>2.08 && dist<4.4)
-      .sort((a,b)=>a.dist-b.dist);
-    const spots=[];
-    for(const {r,dist} of nearby){
-      const dx=(tx-r.x)/dist,dz=(tz-r.z)/dist;
-      const radius=Math.min(dist,2.23+.10*(r.id%3));
-      const endX=tx-dx*radius,endZ=tz-dz*radius;
-      if(spots.some(([x,z])=>Math.hypot(x-endX,z-endZ)<.31))continue;
-      spots.push([endX,endZ]);
-      const progress=clamp((ms-13550)/(840+850*(dist-radius)));
-      const along=progress*progress*(3-2*progress);
-      const x=r.x+(endX-r.x)*along,z=r.z+(endZ-r.z)*along;
-      const angle=Math.atan2(r.dx,r.dz)+Math.atan2(dx*r.dz-dz*r.dx,dx*r.dx+dz*r.dz)*clamp(progress*4);
-      residents[r.id]={...r,x,z,p:route.map([x,z]),dx:Math.sin(angle),dz:Math.cos(angle),
-        swing:motion.matches?0:Math.sin((ms-13550)*.008+r.id)*clamp((1-progress)*5)};
-    }
-  }
+  let residents;
+  if(film && ms>=800){
+    assembly??=gatherTown(town,route,walks.poses(sales,filmWalkStart+800,motion.matches));
+    residents=assembly(ms-800,motion.matches);
+  }else residents=walks.poses(sales,film?filmWalkStart+ms:t+walkOffset,motion.matches);
   if(lane){
     lane.canvas.hidden=shot.laneFade===0;
     if(shot.laneFade>0){
