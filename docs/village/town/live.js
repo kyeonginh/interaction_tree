@@ -1,3 +1,4 @@
+import {preparedEnding} from './prepared-ending.js?v=1';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -43,17 +44,18 @@ function beginFilm(){
   if(!film){filmWalkStart=performance.now()+walkOffset;assembly=undefined;}
   film=true;
 }
-let lane, lanePending=false, scrubbing=false, resumeAfterScrub=false;
+let lane, laneRequest, scrubbing=false, resumeAfterScrub=false;
 function prepareResidents(){
   if(lane && state.sales>=50)lane.loadResidents().then(()=>{dirty=true;schedule();})
     .catch(()=>{/* Retry at the next purchase or ending playback. */});
 }
 function prepareLane(){
-  if(lanePending || !town) return;
-  lanePending=true;
-  import('./lane/street.js?v=19').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  if(!town)return;
+  laneRequest??=import('./lane/street.js?v=19').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
-  }).catch(()=>{/* Keep the same street and light cue in the overhead view on Canvas-only devices. */});
+    return view;
+  }).catch(()=>{laneRequest=null;}); // Live preview can use the aerial fallback.
+  return laneRequest;
 }
 function filmTime(t) {
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
@@ -100,6 +102,8 @@ function salesAt(t) {
 }
 function change(key, value, play = false) {
   const now = performance.now(), old = state[key];
+  if(value===old)return;
+  prepared.invalidate('수치가 바뀌었어요. 영상을 다시 준비해 주세요.');
   if(film) stopEnding();
   history.record(key,value);
   if (key === 'sales') {
@@ -341,11 +345,9 @@ function orbitGround(ground,depth){
   c.globalCompositeOperation='source-in';c.drawImage(ground,142,71);
   brush.drawImage(patch,0,0);cleanDepth=depth;return cleanGround;
 }
-function paint(t) {
-  const ms=filmTime(t);
+function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
-  playerControls(ms);
-  stage.classList.toggle('in-ending',film);
+  if(!capture){playerControls(ms);stage.classList.toggle('in-ending',film);}
   const shot=endingShot(ms,town,motion.matches,route);
   const depth=clamp(state.gifts/150);
   const sales = film ? state.sales : salesAt(t);
@@ -544,9 +546,10 @@ function snowfall(t) {
   lastWeather=Boolean(storm || drift);
   return lastWeather;
 }
-function schedule(){if(town && !frame)frame=requestAnimationFrame(tick);}
+function schedule(){if(town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}
 function tick(t){
   frame=0;
+  if(prepared.busy)return;
   const moving=playing || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
   const lighting=!film && t<burstStart+5510;
   const walking=!film && !motion.matches && state.sales>=50;
@@ -556,6 +559,37 @@ function tick(t){
   const snowing=snowfall(t);
   if(walking || moving || lighting || (snowing && !film)){dirty=moving || lighting;schedule();}
 }
+function compositeTown(target){
+  const {width,height}=target.canvas;
+  target.drawImage(canvas,0,0,width,height);
+  if(lane && !lane.canvas.hidden){
+    target.globalAlpha=Number(lane.canvas.style.opacity);target.drawImage(lane.canvas,0,0,width,height);
+    target.globalAlpha=1;
+  }
+}
+const prepared=preparedEnding({
+  stage,duration:filmDuration,
+  key:()=>JSON.stringify([version,location.search,motion.matches,state.guests,state.sales,state.gifts]),
+  assets:async()=>{
+    const view=await prepareLane();
+    if(!view)throw new Error('Street scene unavailable');
+    if(state.sales>=50)await view.loadResidents();
+    await document.fonts.ready;
+  },
+  begin(still){
+    stopEnding();paint(performance.now());compositeTown(still);
+    still.drawImage(byId('weather'),0,0);
+    beginFilm();showCredits(0);
+    for(const id of ['play-ending','pause-ending','stop-ending','ending-seek'])byId(id).disabled=true;
+  },
+  render(target,ms){
+    // Read the WebGL drawing buffer in the same task as the street render.
+    paint(performance.now(),ms,true);compositeTown(target);
+  },
+  finish(){
+    film=false;assembly=undefined;showCredits(0);stopEnding();
+  }
+});
 function expanded(on){
   const player=document.querySelector('.ending-player');
   if(on) stage.append(player);
@@ -572,9 +606,10 @@ stage.addEventListener('click',e=>{
 byId('expand').onclick=()=>expanded(true);
 byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
-motion.addEventListener('change',()=>{dirty=true;schedule();});
+motion.addEventListener('change',()=>{prepared.invalidate('모션 설정이 바뀌었어요. 영상을 다시 준비해 주세요.');dirty=true;schedule();});
 byId('reset').onclick=()=>{
   byId("gifts").max = 150;
+  prepared.invalidate('현재 수치로 영상을 준비할 수 있어요.');
   history.clear();walks?.reset();
   stopEnding();
   Object.assign(state,{guests:0,sales:0,gifts:0});
@@ -728,6 +763,7 @@ async function start(){
   visibleStreet=streetMask();
   pathLights=pathLanterns(town,images.pavement,plan);
   refreshControls(); byId('loading').hidden=true; schedule();
+  byId('prepare-ending').disabled=false;prepared.restore();
   if(window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(prepareLane);
   byId('play-ending').addEventListener('pointerenter',prepareLane,{once:true});
   byId('play-ending').addEventListener('focus',prepareLane,{once:true});

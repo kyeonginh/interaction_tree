@@ -12,3 +12,5 @@ __pycache__/
 .private/
 /deploy/Caddyfile
 /deploy/DEPLOYMENT.local.md
+
+node_modules/
