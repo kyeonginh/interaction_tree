@@ -22,7 +22,7 @@ function drawCredits(ctx,credits){
   const bounds=credits.getBoundingClientRect();
   const scale=ctx.canvas.width/bounds.width;
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const el of credits.querySelectorAll('.greeting,#totals > div:not([hidden]),p,#credit-logo')){
+  for(const el of credits.querySelectorAll('.greeting,#totals > div:not([hidden]),p,.credit-logos img:not([hidden])')){
     const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
     const roll=el.closest('.roll');
     ctx.globalAlpha=Number(style.opacity)*(roll?Number(getComputedStyle(roll).opacity):1);

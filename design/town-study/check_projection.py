@@ -204,12 +204,15 @@ def check(url):
             expect(page.locator('#totals')).to_contain_text(label)
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
         seek_frame(43)
-        for brand in ("kiss-and-ride", "give-and-groove"):
+        for brand in ("kiss-and-ride", "give-and-groove", "both"):
             page.locator("#ending-brand").select_option(brand)
-            logo = page.locator("#credit-logo")
-            logo.evaluate("img => img.decode()")
-            assert logo.get_attribute("src") == "credits/" + brand + ".webp"
-            assert logo.bounding_box()["width"] > 200
+            logos = page.locator(".credit-logos img:visible")
+            names = ["give-and-groove","kiss-and-ride"] if brand == "both" else [brand]
+            assert logos.count() == len(names)
+            for logo,name in zip(logos.all(),names):
+                logo.evaluate("img => img.decode()")
+                assert logo.get_attribute("src") == "credits/" + name + ".webp"
+                assert logo.bounding_box()["width"] > 200
         positions = []
         for seconds in (34.3, 40.7, 44.7, 48):
             seek_frame(seconds)

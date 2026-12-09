@@ -20,7 +20,7 @@ def check(url):
             page.locator("#" + key).fill(str(value))
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
         brand = page.locator("#ending-brand")
-        brand.select_option("kiss-and-ride")
+        expect(brand).to_have_value("both")
         prepare = page.locator("#prepare-ending")
         play = page.locator("#play-prepared")
         video = page.locator("#prepared-video")
@@ -38,7 +38,7 @@ def check(url):
 
         page.reload()
         expect(play).to_be_enabled(timeout=30000)
-        expect(brand).to_have_value("kiss-and-ride")
+        expect(brand).to_have_value("both")
         page.context.set_offline(True)
         play.click()
         expect(video).to_be_visible()
@@ -49,6 +49,14 @@ def check(url):
             const draw = ctx.drawImage.bind(ctx);
             ctx.drawImage = (...args) => { window.townDraws++; return draw(...args); };
         }""")
+        # Let the actual show finish once at normal speed before testing seeking.
+        page.wait_for_function("document.querySelector('#prepared-video').ended", timeout=70000)
+        quality = video.evaluate("""v => {
+            const quality = v.getVideoPlaybackQuality();
+            return {frames: quality.totalVideoFrames, dropped: quality.droppedVideoFrames};
+        }""")
+        print("Offline projection playback", quality, flush=True)
+        assert quality["frames"] > 1000
         # Sample the street, tree and credits in the local file while offline.
         for second in (7, 26, 41):
             video.evaluate("""(v, t) => new Promise(resolve => {
