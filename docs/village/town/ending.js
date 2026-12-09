@@ -8,28 +8,32 @@ export function endingShot(ms, town, reduced, route) {
   const laneFade=ms<11600?smooth(part(ms,1500,2600)):0;
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
-  const strand=part(ms,13650,23750);
-  const burst=smooth(part(ms,24100,reduced?25100:24700));
-  const shade=(reduced?.14:.24)*smooth(part(ms,11500,15500))*(1-smooth(part(ms,24700,26900)));
-  const bloom=smooth(part(ms,24600,26500));
+  const strand=part(ms,15600,17250);
+  const burst=smooth(part(ms,17400,reduced?18300:17950));
+  const shade=(reduced?.65:.78)*smooth(part(ms,11700,15100))*(1-smooth(part(ms,24600,29700)));
+  const plazaLight=.38*smooth(strand)+.62*smooth(part(ms,17300,18100));
+  const bloom=smooth(part(ms,24500,27400));
   const flight=part(ms,28200,34200);
   const credits=part(ms,34200,47800);
   const [sx,top]=town.star;
   const rise=flight*flight*(2-flight);
   const starX=sx+185*rise;
-  const starY=top-(top+740)*rise;
+  const starY=top-11-(top+729)*rise;
   const center=[town.width/2,town.height/2];
   const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,9700,11600)));
   const plaza=smooth(part(ms,9700,11600))*(1-smooth(part(ms,28700,31800)));
-  const plazaY=(town.tree[1]+top)/2;
-  const ascent=smooth(part(ms,27900,30300));
+  // Frame the visible fir, including the foot of the trunk and the brass
+  // topper. The upper bound extends as the star opens, before its flight.
+  const h=town.tree[1]-top;
+  const plazaY=(town.tree[1]+.07*h+top-4-23*burst)/2;
+  const ascent=smooth(part(ms,28200,30800));
   const follow=1-(1-rise)**1.35;
   const heldPlaza=ms>=11600 && ms<28200;
-  const zoom=reduced?(heldPlaza?3.07:1.22):1.22+.52*track+1.85*plaza+.35*ascent-.15*flight;
+  const zoom=reduced?(heldPlaza?2.96:1.22):1.22+.52*track+1.74*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?(heldPlaza?town.tree[0]:center[0]):mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?(heldPlaza?plazaY:center[1]):mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
-  return {yaw,laneFade,strand,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  return {yaw,laneFade,strand,plazaLight,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -141,53 +145,53 @@ export function drawSky(ctx, shot, w, h) {
   ctx.restore();
 }
 
-export function drawRisingStar(ctx, shot, rays=true) {
+export function drawRisingStar(ctx,shot,atlas){
   const {burst,flight,starX,starY}=shot;
-  if (!burst || flight>=1) return;
-  const gain=smooth(part(burst,0,.48))*(1-smooth(part(flight,.82,1)));
-  ctx.save();
-  ctx.translate(starX,starY);
-  ctx.globalAlpha=gain;
-  const length=10+115*smooth(part(flight,0,.55));
-  ctx.rotate(.18);
-  const trail=ctx.createLinearGradient(0,0,0,length);
-  trail.addColorStop(0,'#fff4d7');trail.addColorStop(.24,'#f8d292bb');
-  trail.addColorStop(.65,'#de956844');trail.addColorStop(1,'#c98b6200');
-  ctx.fillStyle=trail;
-  ctx.beginPath();ctx.moveTo(-2.5,0);ctx.quadraticCurveTo(-1.25,length*.47,0,length);
-  ctx.quadraticCurveTo(.9,length*.48,2.5,0);ctx.fill();
-  if(rays && !shot.reduced && burst<1){
-    ctx.strokeStyle='#fff2c8';ctx.lineWidth=1.4;
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4, inner=3+15*burst, outer=inner+(i%2?9:19)*Math.sin(Math.PI*burst);
-      ctx.beginPath();ctx.moveTo(inner*Math.cos(a),inner*Math.sin(a));ctx.lineTo(outer*Math.cos(a),outer*Math.sin(a));ctx.stroke();
-    }
+  if(!burst || flight>=1)return;
+  ctx.save();ctx.translate(starX,starY);
+  ctx.globalAlpha=smooth(part(burst,0,.55))*(1-smooth(part(flight,.83,1)));
+  if(flight){
+    ctx.save();ctx.rotate(.18);
+    const length=115*smooth(part(flight,0,.55));
+    const trail=ctx.createLinearGradient(0,0,0,length);
+    trail.addColorStop(0,'#fff3cf');trail.addColorStop(.3,'#f3ca8ea6');trail.addColorStop(1,'#dda66700');
+    ctx.fillStyle=trail;ctx.beginPath();ctx.moveTo(-2,0);ctx.quadraticCurveTo(-1,length*.57,0,length);
+    ctx.quadraticCurveTo(1,length*.53,2,0);ctx.fill();ctx.restore();
   }
-  const radius=19+14*Math.sin(burst*Math.PI);
+  const flare=shot.reduced?0:Math.sin(Math.PI*burst);
+  const radius=32+26*flare;
   const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
-  for(const [p,c] of [[0,'#fff9e4'],[.1,'#fff5d9'],[.24,'#f9d29ca8'],[.55,'#ffbf742c'],[1,'#ffd48d00']]) halo.addColorStop(p,c);
-  ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,radius*2,radius*2);
-  // Folded brass facets around the warm inset lamp.
-  const size=10*(1-.45*flight),rim=Array.from({length:10},(_,i)=>{
-    const angle=i*Math.PI/5-Math.PI/2,r=size*(i%2?.44:1);
-    return [r*Math.cos(angle),r*Math.sin(angle)];
-  });
-  for(let i=0;i<10;i++){
-    const tip=rim[i],edge=rim[(i+1)%10];
-    const facet=ctx.createLinearGradient(0,0,...tip);
-    facet.addColorStop(0,'#fffae0');facet.addColorStop(1,i%2?'#d59a55':'#ffe3a0');
-    ctx.fillStyle=facet;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(...tip);ctx.lineTo(...edge);ctx.fill();
+  for(const [p,c] of [[0,'#fff6d8'],[.19,'#ffedbfce'],[.48,'#ffc77663'],[.78,'#ffbb6321'],[1,'#ffbd6500']])halo.addColorStop(p,c);
+  ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,2*radius,2*radius);
+  // Views baked from the original folded brass treeTopper mesh, including its inset lamps.
+  const frame=Math.round(15*shot.yaw/.34),tile=atlas.width/4;
+  const size=44*(1-.46*flight)*(.84+.16*burst);
+  ctx.drawImage(atlas,(frame%4)*tile,Math.floor(frame/4)*tile,tile,tile,-size/2,-size/2,size,size);
+  ctx.restore();
+}
+
+// Small warm motes gather into the topper, then disappear as its glass lights.
+export function drawStarKindling(ctx,shot){
+  const t=part(shot.seconds,16.85,17.85);
+  if(!t || t===1 || shot.reduced)return;
+  ctx.save();ctx.translate(shot.starX,shot.starY);ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<16;i++){
+    const u=part(t,(i%5)*.046,.73+(i%4)*.08);
+    if(!u || u===1)continue;
+    const left=1-smooth(u),a=i*2.39996+u*.8;
+    const x=Math.cos(a)*(13+i%4*2)*left,y=(13+i%6*3)*left+Math.sin(a)*3*left;
+    ctx.globalAlpha=.86*Math.sin(Math.PI*u);
+    ctx.fillStyle='#fff1bc';ctx.beginPath();ctx.arc(x,y,.45+.5*u,0,2*Math.PI);ctx.fill();
   }
   ctx.restore();
 }
 
-export function drawVillageGlow(ctx,shot,town) {
+export function drawVillageGlow(ctx,shot,town,shadeMask,outerMask) {
   if(shot.shade>0){
     ctx.save();
-    ctx.resetTransform();
-    ctx.globalAlpha=shot.shade;
-    ctx.fillStyle='#0e0c10';
-    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    const inner=shot.shade*(1-shot.plazaLight);
+    ctx.globalAlpha=inner;ctx.drawImage(shadeMask,0,0);
+    ctx.globalAlpha=(shot.shade-inner)/(1-inner);ctx.drawImage(outerMask,0,0);
     ctx.restore();
   }
   if (!shot.bloom || shot.flight>=.65) return;

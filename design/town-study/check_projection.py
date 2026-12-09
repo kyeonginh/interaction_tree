@@ -52,16 +52,23 @@ def check(url):
           const route = endingRoute(town);
           const {drawEndingPaths}=await import('./ending-roads.js');
           const {endingShot}=await import('./ending.js');
-          for(const ms of [13500,14800,15600,22000,24099]){
+          for(const ms of [13500,14800,15600,17250,17399]){
             const shot=endingShot(ms,town,false,route);
             if(shot.burst || shot.flight)throw Error('Top star lit before the arrivals finished');
           }
-          const flash=endingShot(24700,town,false,route);
+          const flash=endingShot(17950,town,false,route);
           if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
-          const stages=[13650,15500,18500,21500,23750].map(t=>endingShot(t,town,false,route));
+          const stages=[15600,15900,16300,16800,17250].map(t=>endingShot(t,town,false,route));
           if(stages[0].strand!==0 || stages.at(-1).strand!==1 ||
              stages.some((v,i)=>v.laneFade!==0 || (i && v.strand<=stages[i-1].strand)))
             throw Error('Expected one opaque camera and a progressively energised strand');
+          for(const ms of [11800,15600,17950,24500,28200]){
+            const shot=endingShot(ms,town,false,route);
+            const opticalY=(town.tree[1]+.07*(town.tree[1]-town.star[1])+town.star[1]-4-23*shot.burst)/2;
+            if(Math.abs(shot.focusX-town.tree[0])>.01 || Math.abs(shot.focusY-opticalY)>.01)
+              throw Error('The orbit has lost the visual centre of the tree');
+          }
+          if(stages[0].shade<.75 || stages[0].strand || stages[0].plazaLight || flash.plazaLight<.9)throw Error('Dim the surroundings before the chase');
           const {bulbs,bulbBoost,donationBulbs}=await import('./tree-trimmings.js');
           for(const gifts of [0,1,50,150]){
             const count=donationBulbs(gifts);

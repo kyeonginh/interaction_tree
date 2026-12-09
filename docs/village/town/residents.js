@@ -115,10 +115,14 @@ export function residentWalks(town,route,plan){
   return {setSales,poses,reset(){born.length=0;}};
 }
 
-export function drawResident(ctx,sheet,r){
+export function drawResident(ctx,sheet,r,warmSheet,warmth=0){
   const dir=Math.abs(r.dx)>Math.abs(r.dz)?(r.dx>0?1:3):(r.dz>0?0:2);
   const pose=r.swing<-.35?0:r.swing>.35?2:1;
   const size=36*r.scale/.32,[x,y]=r.p;
   ctx.fillStyle='#2b201d66';ctx.beginPath();ctx.ellipse(x,y,3.4,1.4,0,0,Math.PI*2);ctx.fill();
-  ctx.drawImage(sheet,(dir*3+pose)*64,(r.id%14)*64,64,64,x-size/2,y-size*.78-.3*Math.abs(r.swing),size,size);
+  const rect=[(dir*3+pose)*64,(r.id%14)*64,64,64,x-size/2,y-size*.78-.3*Math.abs(r.swing),size,size];
+  ctx.drawImage(sheet,...rect);
+  if(warmth>0){
+    ctx.save();ctx.globalAlpha=warmth;ctx.drawImage(warmSheet,...rect);ctx.restore();
+  }
 }

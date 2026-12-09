@@ -1,7 +1,7 @@
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
-import {residentWalks,drawResident} from './residents.js?v=4';
-import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=3';
+import {residentWalks,drawResident} from './residents.js?v=5';
+import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=4';
 import {ornaments,bulbs,donationBulbs,bulbBoost} from './tree-trimmings.js?v=3';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
@@ -12,7 +12,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=26';
+import {drawGiftStar, drawStarKindling, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=27';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -27,7 +27,7 @@ const units = {guests: '명', sales: '건', gifts: '회'};
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
 const version = new URL(import.meta.url).search;
-let town, images, sorted, selected = -1, arrivals = [], frame = 0;
+let town, images, shadeMask, outerMask, crowdLight, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
 let lastWeather = false, dirty = true;
@@ -231,10 +231,12 @@ function drawTree(count,power,strand,yaw) {
     const p=bulbs[i],[dx,dz]=rotate(p);if(dx<dz)continue;
     const x=cx+(dx+dz)*h*.70,y=base-p.y*h+(dx-dz)*h*.20;
     const boost=bulbBoost(i,count,strand);
-    const radius=4+.9*Math.sin(i*1.6)+3.7*boost;
+    const behind=strand*(count+4)-i;
+    const crest=!motion.matches && strand>0 && strand<1 && behind>0 && behind<15?Math.sin(Math.PI*behind/15):0;
+    const radius=4+.9*Math.sin(i*1.6)+3.7*boost+5*crest;
     ctx.globalAlpha=Math.min(1,power*.73+.47*boost);
     radial(x,y,radius,radius,[[0,'#fff6d3'],[.22,'#ffd196bd'],[.52,'#ffb85e40'],[1,'#ffa85900']]);
-    dot(x,y,.95+.48*boost,boost>.5?'#fff7dc':'#ffdc9e');
+    dot(x,y,.95+.48*boost+.55*crest,boost>.5?'#fff7dc':'#ffdc9e');
   }
   ctx.globalAlpha=1;
 }
@@ -370,6 +372,12 @@ function paint(t) {
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
   drawBedFaces(ctx,bed.floor,route,depth);
+  const spill=film?shot.plazaLight*(1-shot.flight):0;
+  if(spill){
+    ctx.save();ctx.globalAlpha=spill;ctx.globalCompositeOperation='screen';
+    radial(...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
+    ctx.restore();
+  }
   pathLights.ground(ctx, sales);
   drawReflections(ctx, sales, settled, depth);
   const count=donationBulbs(state.gifts);
@@ -396,7 +404,10 @@ function paint(t) {
   }else if(actors.length)drawOrder.sort((a,b)=>b.depth-a.depth);
   for(const b of drawOrder) {
     if(b.kind==='resident'){
-      drawResident(ctx,images.residents,view?{...b.resident,p:view.point(b.p)}:b.resident);
+      const resident=view?{...b.resident,p:view.point(b.p)}:b.resident;
+      const [dx,dy]=[resident.p[0]-town.tree[0],resident.p[1]-town.tree[1]];
+      const warmth=.80*spill*clamp((154-Math.hypot(dx,2*dy))/58);
+      drawResident(ctx,images.residents,resident,crowdLight[dx<0?1:0],warmth);
       continue;
     }
     if(b.kind==='stone'){
@@ -444,10 +455,11 @@ function paint(t) {
   if (!film && state.gifts && burstStart!==-Infinity) {
     drawGiftStar(ctx,town,(t-burstStart)/1250);
   }
-  drawVillageGlow(ctx,shot,town);
+  drawVillageGlow(ctx,shot,town,shadeMask,outerMask);
   drawSky(ctx,shot,W,H);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
-  drawRisingStar(ctx,studyStar(shot,starStudy),false);
+  drawStarKindling(ctx,shot);
+  drawRisingStar(ctx,studyStar(shot,starStudy),images['brass-topper']);
   ctx.restore();
 
 }
@@ -634,11 +646,35 @@ async function start(){
   });
   const [data, festival, entries]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','roadside-snow','residents'].map(async name=>{
+    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','brass-topper','roadside-snow','residents'].map(async name=>{
       const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
     }))
   ]);
   images=Object.fromEntries(entries);town=data;
+  // Cut the actual needle silhouette out of the exposure pass, including its
+  // gaps. Shop windows, paving and the crowd all dim around the existing fir.
+  shadeMask=snowCanvas(images.ground);
+  const shade=shadeMask.getContext('2d');
+  shade.fillStyle='#100d13';shade.fillRect(0,0,shadeMask.width,shadeMask.height);
+  shade.globalCompositeOperation='destination-out';shade.drawImage(images['tree-occlusion'],0,0);
+  outerMask=snowCanvas(images.ground);
+  const outer=outerMask.getContext('2d');outer.drawImage(shadeMask,0,0);
+  outer.globalCompositeOperation='destination-out';
+  outer.translate(town.tree[0],town.tree[1]-14);outer.scale(175,94);
+  const opening=outer.createRadialGradient(0,0,0,0,0,1);
+  opening.addColorStop(0,'white');opening.addColorStop(.63,'white');opening.addColorStop(1,'transparent');
+  outer.fillStyle=opening;outer.fillRect(-1,-1,2,2);
+  crowdLight=[-1,1].map(side=>{
+    const tile=document.createElement('canvas');tile.width=tile.height=64;
+    const c=tile.getContext('2d');
+    const glow=c.createLinearGradient(32+24*side,13,32-18*side,49);
+    glow.addColorStop(0,'#ffe8bab8');glow.addColorStop(.43,'#ffcc8754');glow.addColorStop(1,'#f8a35400');
+    c.fillStyle=glow;c.fillRect(0,0,64,64);
+    const sheet=snowCanvas(images.residents),brush=sheet.getContext('2d');
+    brush.drawImage(images.residents,0,0);brush.globalCompositeOperation='source-atop';
+    brush.fillStyle=brush.createPattern(tile,'repeat');brush.fillRect(0,0,sheet.width,sheet.height);
+    return sheet;
+  });
   const signedBuildings = document.createElement('canvas');
   signedBuildings.width = images.buildings.width;
   signedBuildings.height = images.buildings.height;
