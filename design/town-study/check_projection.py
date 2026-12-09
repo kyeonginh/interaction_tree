@@ -41,9 +41,9 @@ def check(url):
         expect(page.locator('.ending-player')).to_have_css('opacity','0')
         page.mouse.click(box['x'],150)
         expect(page.locator('.ending-player')).to_have_css('opacity','1')
-        seek.fill('12')
+        seek.fill('10')
         expect(play).to_be_enabled()
-        expect(page.locator('#ending-time')).to_have_text('0:12')
+        expect(page.locator('#ending-time')).to_have_text('0:10')
         expect(page.locator('#street-camera')).to_be_visible(timeout=20000)
         # Keep the light and camera route inside the actual street footprint.
         geometry = page.evaluate("""async () => {
@@ -52,12 +52,26 @@ def check(url):
           const route = endingRoute(town);
           const {drawEndingPaths}=await import('./ending-roads.js');
           const {endingShot}=await import('./ending.js');
-          for(const ms of [13500,14800,15599,15600]){
+          for(const ms of [13500,14800,15600,22000,24099]){
             const shot=endingShot(ms,town,false,route);
             if(shot.burst || shot.flight)throw Error('Top star lit before the arrivals finished');
           }
-          const flash=endingShot(16000,town,false,route);
+          const flash=endingShot(24700,town,false,route);
           if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
+          const stages=[13650,15500,18500,21500,23750].map(t=>endingShot(t,town,false,route));
+          if(stages[0].strand!==0 || stages.at(-1).strand!==1 ||
+             stages.some((v,i)=>v.laneFade!==0 || (i && v.strand<=stages[i-1].strand)))
+            throw Error('Expected one opaque camera and a progressively energised strand');
+          const {bulbs,bulbBoost,donationBulbs}=await import('./tree-trimmings.js');
+          for(const gifts of [0,1,50,150]){
+            const count=donationBulbs(gifts);
+            for(let i=0;i<bulbs.length;i++){
+              if(bulbBoost(i,count,0)!==0 || bulbBoost(i,count,1)!==Number(i<count))
+                throw Error('The finale must boost only the existing donation bulbs');
+              if(i && bulbBoost(i,count,.5)>bulbBoost(i-1,count,.5))
+                throw Error('The upper strand must wait for the lower bulbs');
+            }
+          }
           const launch=endingShot(30000,town,false,route);
           if(!launch.flight || launch.credits)throw Error('Meteor should precede the credits');
           const canvas=document.createElement('canvas');
@@ -154,19 +168,15 @@ def check(url):
               return lamps;
             }""")
 
-        seek_frame(15.7)
-        orbit = page.locator('#street-camera')
-        expect(orbit).to_be_visible()
-        dark_plaza = orbit.screenshot()
-        seek_frame(17.2)
-        expect(orbit).to_be_visible()
-        assert dark_plaza != orbit.screenshot(), 'The plaza camera should orbit the lit tree'
-        for second in (19.5,20.6,22.5):
+        seek_frame(8)
+        street = page.locator('#street-camera')
+        expect(street).to_be_visible()
+        for second in (11.9,13,15.7,19.5,22.5,24.7,28.5,32):
             seek_frame(second)
-            expect(orbit).to_have_css('opacity','1')
+            expect(street).to_be_hidden()
         seek_frame(13)
         village = lit_pixels()
-        assert village > 500, "The wide finale should show the lit town"
+        assert village > 500, 'The zoomed aerial town should fill the plaza shot'
         for seconds in (2,13,15.8,19,23,28.5,32,35):
             seek_frame(seconds)
             assert page.locator('#weather').evaluate('''c => {

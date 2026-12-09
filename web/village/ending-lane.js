@@ -1,8 +1,7 @@
-import {treeTopper} from './tree-topper.js';
 import {residentModel} from './resident-model.js';
 // Ground-level view of the same road geometry and event snapshot as the map.
 import * as T from 'three';
-import {tiers,ornaments,garlands,bulbs} from '../../docs/village/town/tree-trimmings.js';
+import {tiers,ornaments,bulbs,donationBulbs,bulbBoost} from '../../docs/village/town/tree-trimmings.js';
 import {snowBanks,bankSize} from '../../docs/village/town/bough-snow.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -26,8 +25,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
   renderer.setSize(1024,576,false);
   renderer.domElement.id='street-camera';renderer.domElement.setAttribute('aria-hidden','true');
   renderer.domElement.style.removeProperty('display');renderer.domElement.hidden=true;
-  const scene=new T.Scene(), streetCamera=new T.PerspectiveCamera(51,16/9,.035,42);
-  const plazaCamera=new T.OrthographicCamera(-5.35,5.35,3.01,-3.01,.1,60);
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,16/9,.035,42);
   scene.background=new T.Color(0x322b30); scene.fog=new T.FogExp2(0x322b30,.069);
   const ambient=new T.HemisphereLight(0xffe6c9,0x665350,.80);scene.add(ambient);
   const moon=new T.DirectionalLight(0xffdbb4,1.20);moon.position.set(-4,8,-4);scene.add(moon);
@@ -233,10 +231,8 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
   const poolMat=new T.MeshBasicMaterial({map:halo,color:0xffcd87,transparent:true,opacity:.62,depthWrite:false});
   const treePoint=p=>new T.Vector3(tx+p.x*treeHeight,p.y*treeHeight,tz+p.z*treeHeight);
   const cord=new T.LineBasicMaterial({color:0x544738});
-  for(const ring of garlands){
-    const string=new T.LineLoop(new T.BufferGeometry().setFromPoints(ring.map(treePoint)),cord);
-    scene.add(string);
-  }
+  const wiring=bulbs.map(treePoint);
+  scene.add(new T.Line(new T.BufferGeometry().setFromPoints(wiring),cord));
   const bauble=new T.SphereGeometry(.060,12,8);
   const bowShape=new T.Shape();
   bowShape.moveTo(0,0);bowShape.bezierCurveTo(-.23,.17,-.23,-.12,0,0);
@@ -262,36 +258,39 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     reflection.position.copy(obj.position);
     reflection.position.x+=.045*Math.cos(p.angle);reflection.position.z+=.045*Math.sin(p.angle);
     reflection.position.y+=.022*p.scale;reflection.scale.setScalar((p.bow?.32:.22)*p.scale);
-    scene.add(reflection);decorations.push({material,height:p.y,reflection});
+    scene.add(reflection);
+    const nearest=wiring.reduce((best,v,i)=>v.distanceToSquared(obj.position)<wiring[best].distanceToSquared(obj.position)?i:best,0);
+    decorations.push({material,nearest,reflection});
   }
-  const treeWash=new T.PointLight(0xffcd86,0,5.5,2);
-  treeWash.position.set(tx-1.2,1.3,tz+.65);scene.add(treeWash);
-  const bulbPositions=new T.BufferGeometry().setFromPoints(bulbs.map(treePoint));
-  const lampPoints=(size,color,opacity,blending)=>{
-    const light=new T.Points(bulbPositions,new T.PointsMaterial({map:halo,size,color,opacity,
-      transparent:true,depthWrite:false,blending}));scene.add(light);
-  };
-  lampPoints(.31,0xffc360,.95,T.AdditiveBlending);
-  lampPoints(.077,0xfff2cb,1,T.NormalBlending);
-  const sparkleMap=texture(64,(c,n)=>{
-    const h=n/2;c.translate(h,h);c.fillStyle='#fff4cf';c.beginPath();c.moveTo(0,-h);
-    for(let i=0;i<4;i++){c.quadraticCurveTo(2,-2,h,0);c.rotate(Math.PI/2);}
-    c.closePath();c.fill();
+  // Glass capsules supply a solid, occluded core. Only the optical halo
+  // faces the camera. Both use the same continuous, seekable dimmer values.
+  const globes=new T.InstancedMesh(new T.SphereGeometry(1,10,8),glow(0xffffff),bulbs.length);
+  const bulbMatrix=new T.Object3D(),lampColor=new T.Color();
+  wiring.forEach((v,i)=>{
+    bulbMatrix.position.copy(v);
+    bulbMatrix.rotation.z=.3*Math.sin(i*2.3);
+    const radius=.012+.003*(1+Math.sin(i*1.63));
+    bulbMatrix.scale.set(radius,radius*1.42,radius);bulbMatrix.updateMatrix();
+    globes.setMatrixAt(i,bulbMatrix.matrix);
   });
-  const sparkles=bulbs.filter((_,i)=>i%4===0).map(p=>{
-    const sprite=new T.Sprite(new T.SpriteMaterial({map:sparkleMap,color:0xffe9ac,transparent:true,
-      blending:T.AdditiveBlending,depthWrite:false}));
-    sprite.position.copy(treePoint(p));scene.add(sprite);return sprite;
+  scene.add(globes);
+  const bulbGeo=new T.BufferGeometry().setFromPoints(wiring);
+  const radiance=new T.Float32BufferAttribute(new Float32Array(3*wiring.length),3);
+  bulbGeo.setAttribute('color',radiance);
+  const halos=new T.Points(bulbGeo,new T.PointsMaterial({map:halo,size:.53,vertexColors:true,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  scene.add(halos);
+  // Short-range pools give the snow and metal nearby actual diffuse and
+  // specular response. Opposite sides of the tree retain their shadows.
+  const branchLights=Array.from({length:8},(_,i)=>{
+    const at=Math.floor((i+.4)/8*wiring.length);
+    const lamp=new T.PointLight(0xffbb72,0,1.15,2);
+    lamp.position.copy(wiring[at]);
+    lamp.position.x+=(lamp.position.x-tx)*.18;
+    lamp.position.z+=(lamp.position.z-tz)*.18;
+    lamp.position.y+=.075;scene.add(lamp);return {lamp,at};
   });
-  const {star:topper,shell}=treeTopper();
-  topper.rotation.y=2.12;
-  scene.add(topper);
-  const aura=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffd88e,transparent:true,
-    depthWrite:false,blending:T.AdditiveBlending,fog:false}));
-  scene.add(aura);
-  const tail=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffcc78,transparent:true,
-    depthWrite:false,fog:false,blending:T.AdditiveBlending}));
-  scene.add(tail);
+  const gains=new Float32Array(wiring.length);
   const lampMetal=mat(0x3b3730), lamps=[];
   for(const l of town.lamps){
     const [x,z]=world(l.base);
@@ -407,36 +406,25 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
         l.glass.material.emissive.setHex(l.aura.visible?0xffd494:0);
       }
     }
-    const orbit=shot.orbit>0, light=Math.max(lastDepth,shot.orbit);
     ambient.intensity=.8*(1-shot.shade*.98);
     moon.intensity=1.2*(1-shot.shade);
-    for(const [i,{material,height,reflection}] of decorations.entries()){
-      const warmth=Math.min(1,Math.max(0,(light-height+.04)/.08));
-      const pulse=orbit && !shot.reduced?.5+.5*Math.sin(shot.seconds*3+i*2.4):0;
-      material.emissiveIntensity=warmth*(1.6+1.1*shot.orbit+pulse);
-      reflection.visible=warmth>.18;
-      reflection.scale.setScalar((height<.45?.36:.29)*(1+.22*pulse));
+    const litCount=donationBulbs(state.gifts);
+    for(let i=0;i<wiring.length;i++){
+      const gain=gains[i]=i<litCount?.32+1.48*bulbBoost(i,litCount,shot.strand):0;
+      // Unpowered glass stays dark. A warming filament shifts from amber to cream.
+      lampColor.setRGB(.045+gain*.95,.035+gain*(.32+.54*gain),.023+gain*(.10+.48*gain));
+      globes.setColorAt(i,lampColor);
+      const output=gain*(.8+.16*Math.sin(i*1.63));
+      radiance.setXYZ(i,output,output*.52,output*.18);
     }
-    treeWash.intensity=1.55*light+shot.orbit*.68;
-    bulbPositions.setDrawRange(0,Math.round(bulbs.length*light));
-    sparkles.forEach((star,i)=>{
-      star.visible=orbit;
-      if(!orbit)return;
-      const pulse=shot.reduced?.55:Math.max(0,Math.sin(shot.seconds*3.5+i*2.4))**3;
-      star.scale.setScalar(.05+.23*pulse);star.material.opacity=shot.orbit*(.32+.68*pulse);
-    });
-    topper.visible=orbit && shot.burst>0;
-    const lift=shot.flight*shot.flight*(2-shot.flight);
-    topper.position.set(tx+.8*lift,treeHeight+.20+11*lift,tz);
-    const pop=shot.reduced?0:Math.sin(Math.PI*shot.burst);
-    topper.scale.setScalar(Math.min(1,shot.burst*5)*Math.min(1,(1-shot.flight)/.12));
-    shell.color.setScalar(1+.30*pop);
-    aura.visible=topper.visible;aura.position.copy(topper.position);aura.scale.setScalar(1.9+.75*pop);
-    aura.material.opacity=shot.orbit*(.57+.35*pop)*topper.scale.x;
-    tail.visible=orbit && shot.flight>0;
-    const length=1.65*Math.min(1,shot.flight*3);
-    tail.position.copy(topper.position);tail.position.y-=length*.48;
-    tail.scale.set(.095,length,1);tail.material.opacity=shot.orbit*topper.scale.x;
+    globes.instanceColor.needsUpdate=true;radiance.needsUpdate=true;
+    for(const {lamp,at} of branchLights)lamp.intensity=.48*gains[at];
+    for(const {material,nearest,reflection} of decorations){
+      const gain=gains[nearest];
+      material.emissiveIntensity=.27*gain;
+      reflection.visible=gain>.01;
+      reflection.scale.setScalar(.10*gain);
+    }
     for(const bulb of plazaBulbs)bulb.visible=state.sales>0 || shot.burst>0;
     for(const {path,strips,tip,pool} of trails){
       const distance=path.total*path.progress(shot.seconds*1000);
@@ -455,35 +443,16 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
     const approach=shot.reduced?0:Math.max(0,(d-lastLeg.start)/(lastLeg.end-lastLeg.start));
     const eyeDistance=shot.reduced?route.total*.5:d-1.55-.65*approach;
     let [eyeX,eyeZ]=route.at(eyeDistance);
-    const camera=orbit?plazaCamera:streetCamera;
-    if(orbit){
-      // One shallow rising arc, easing in from the map and out into the sky.
-      const t=Math.min(1,Math.max(0,(shot.seconds-12.7)/21.5));
-      const arc=shot.reduced?0:t*t*(3-2*t);
-      const angle=-.78+.46*arc;
-      const zoom=1.12+.28*arc;
-      if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix();}
-      const rise=shot.flight*shot.flight*(2-shot.flight);
-      const settle=Math.min(1,shot.flight*3);
-      const targetY=1.60+.92*arc+11*rise+1.05*settle*settle*(3-2*settle);
-      eyeX=tx+10*Math.cos(angle);eyeZ=tz+10*Math.sin(angle);
-      camera.position.set(eyeX,targetY+7.6+.72*arc-9*rise,eyeZ);
-      camera.lookAt(tx+.64*rise,targetY,tz);
-      scene.fog.density=.017+.028*shot.shade+.13*rise;
-      scene.background.setHex(0x322b30).lerp(new T.Color(0x1c191e),rise);scene.fog.color.copy(scene.background);
-    }else{
-      scene.background.setHex(0x322b30);scene.fog.color.copy(scene.background);scene.fog.density=.069;
-      camera.position.set(eyeX,.52,eyeZ);
-      const target=route.at(Math.max(0,eyeDistance)+1.65);
-      camera.lookAt(target[0],.27+.40*approach,target[1]);
-      const fov=51+10*approach;
-      if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
-    }
+    const target=route.at(Math.max(0,eyeDistance)+1.65);
+    camera.position.set(eyeX,.52,eyeZ);
+    camera.lookAt(target[0],.27+.40*approach,target[1]);
+    const fov=51+10*approach;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.updateMatrixWorld();
     walkFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const r of residents){
       walkBounds.center.set(r.x,.2,r.z);
-      const nearby=(orbit || Math.hypot(r.x-eyeX,r.z-eyeZ)<16) && walkFrustum.intersectsSphere(walkBounds);
+      const nearby=Math.hypot(r.x-eyeX,r.z-eyeZ)<16 && walkFrustum.intersectsSphere(walkBounds);
       if(!figures || (!nearby && !walkers[r.id]))continue;
       if(!walkers[r.id]){
         const walker=residentModel(figures[r.id%2],r.id);

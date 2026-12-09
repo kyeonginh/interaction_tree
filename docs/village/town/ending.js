@@ -4,16 +4,14 @@ function smooth(p) { return p*p*(3-2*p); }
 const mix = (a,b,t)=>a+(b-a)*t;
 
 export function endingShot(ms, town, reduced, route) {
-  const orbit=smooth(part(ms,12700,13650))*(1-smooth(part(ms,34200,34700)));
-  const streetFade=smooth(part(ms,1500,2600))*(1-smooth(part(ms,11900,13100)));
-  // Let the moving front and the street camera share one exterior-to-plaza clock.
+  const yaw=reduced?0:.34*smooth(part(ms,11600,29500));
+  const laneFade=ms<11600?smooth(part(ms,1500,2600)):0;
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
-  const burst=part(ms,15700,reduced?16400:15940);
-  // Leave the rising candles exposed against the shaded town before the lights return.
-  const shade=(reduced?.22:.66)*smooth(part(ms,14200,15680))*
-    (1-smooth(part(ms,17400,reduced?18400:19400)));
-  const bloom=smooth(part(ms,16680,reduced?17700:17140));
+  const strand=part(ms,13650,23750);
+  const burst=smooth(part(ms,24100,reduced?25100:24700));
+  const shade=(reduced?.14:.24)*smooth(part(ms,11500,15500))*(1-smooth(part(ms,24700,26900)));
+  const bloom=smooth(part(ms,24600,26500));
   const flight=part(ms,28200,34200);
   const credits=part(ms,34200,47800);
   const [sx,top]=town.star;
@@ -21,16 +19,17 @@ export function endingShot(ms, town, reduced, route) {
   const starX=sx+185*rise;
   const starY=top-(top+740)*rise;
   const center=[town.width/2,town.height/2];
-  const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,11600,13100)));
-  const plaza=smooth(part(ms,11600,13100))*(1-smooth(part(ms,27700,28900)));
+  const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,9700,11600)));
+  const plaza=smooth(part(ms,9700,11600))*(1-smooth(part(ms,28700,31800)));
   const plazaY=(town.tree[1]+top)/2;
   const ascent=smooth(part(ms,27900,30300));
   const follow=1-(1-rise)**1.35;
-  const zoom=reduced?1.22:1.22+.52*track+1.85*plaza+.35*ascent-.15*flight;
+  const heldPlaza=ms>=11600 && ms<28200;
+  const zoom=reduced?(heldPlaza?3.07:1.22):1.22+.52*track+1.85*plaza+.35*ascent-.15*flight;
   const [headX,headY]=route.map(route.at(route.total*thread));
-  const focusX=reduced?center[0]:mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
-  const focusY=reduced?center[1]:mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
-  return {orbit,laneFade:Math.max(orbit,streetFade),seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  const focusX=reduced?(heldPlaza?town.tree[0]:center[0]):mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
+  const focusY=reduced?(heldPlaza?plazaY:center[1]):mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
+  return {yaw,laneFade,strand,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -168,7 +167,17 @@ export function drawRisingStar(ctx, shot, rays=true) {
   const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
   for(const [p,c] of [[0,'#fff9e4'],[.1,'#fff5d9'],[.24,'#f9d29ca8'],[.55,'#ffbf742c'],[1,'#ffd48d00']]) halo.addColorStop(p,c);
   ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,radius*2,radius*2);
-  starShape(ctx,10*(1-.45*flight));
+  // Folded brass facets around the warm inset lamp.
+  const size=10*(1-.45*flight),rim=Array.from({length:10},(_,i)=>{
+    const angle=i*Math.PI/5-Math.PI/2,r=size*(i%2?.44:1);
+    return [r*Math.cos(angle),r*Math.sin(angle)];
+  });
+  for(let i=0;i<10;i++){
+    const tip=rim[i],edge=rim[(i+1)%10];
+    const facet=ctx.createLinearGradient(0,0,...tip);
+    facet.addColorStop(0,'#fffae0');facet.addColorStop(1,i%2?'#d59a55':'#ffe3a0');
+    ctx.fillStyle=facet;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(...tip);ctx.lineTo(...edge);ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -194,7 +203,7 @@ export function drawVillageGlow(ctx,shot,town) {
   // while shadows in the woods and sea retain their depth.
   ctx.save();
   ctx.resetTransform();
-  ctx.globalAlpha=.47*gain;
+  ctx.globalAlpha=.23*gain;
   ctx.drawImage(ctx.canvas,0,0);
   ctx.restore();
   ctx.globalAlpha=(.075+.055*Math.sin(Math.PI*shot.bloom))*Math.min(1,shot.bloom*8)*(1-smooth(part(shot.flight,0,.65)));

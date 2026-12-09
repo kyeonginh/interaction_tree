@@ -9,20 +9,29 @@ export function branchRadius(y){
   }));
 }
 export const ornaments=[];
-export const garlands=[];
-for(let row=0;row<6;row++){
-  const count=28-row*3, ring=[];
+// A continuous string sags between branch tips. The lower, wider turns
+// carry more bulbs, so the spacing along the wire stays roughly even.
+export const bulbs=[];
+for(let turn=0;turn<9;turn++){
+  const count=35-3*turn;
   for(let i=0;i<count;i++){
-    const angle=i*Math.PI*2/count+row*.9;
-    const y=.19+.13*row+.017*Math.cos(angle*3+row);
-    const r=branchRadius(y)+.005;
-    const point={x:r*Math.cos(angle),y,z:r*Math.sin(angle)};
-    ring.push(point);
-
+    const lap=turn+i/count;
+    const angle=lap*Math.PI*2-.70+.043*Math.sin(i*2.4+turn);
+    const y=.161+.085*lap+.012*Math.sin(angle*3.1)+.003*Math.sin(i*4.1);
+    const r=branchRadius(y)+.013+.006*Math.cos(i*1.7);
+    bulbs.push({x:r*Math.cos(angle),y,z:r*Math.sin(angle)});
   }
-  garlands.push(ring);
 }
-export const bulbs=garlands.flat().sort((a,b)=>a.y-b.y);
+
+// These are the same installed lamps in the map, street and plaza views.
+export function donationBulbs(gifts){
+  return gifts<=0?0:Math.round(4+(bulbs.length-4)*Math.min(1,(gifts-1)/149));
+}
+export function bulbBoost(index,count,strand){
+  if(index>=count || !count)return 0;
+  const t=Math.min(1,Math.max(0,(strand*(count+4)-index)/5));
+  return t*t*(3-2*t);
+}
 
 // A velvet bow anchors some sprigs. Nearby baubles sit at different depths
 // and hang at unequal heights, with open needles between clusters.
