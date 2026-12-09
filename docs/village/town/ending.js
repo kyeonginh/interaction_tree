@@ -8,11 +8,12 @@ export function endingShot(ms, town, reduced, route) {
   const laneFade=ms<11600?smooth(part(ms,1500,2600)):0;
   const thread=route.progress(ms);
   const lines=smooth(part(ms,155,340));
-  const strand=part(ms,15600,17250);
-  const burst=smooth(part(ms,17400,reduced?18300:17950));
-  const shade=(reduced?.65:.78)*smooth(part(ms,11700,15100))*(1-smooth(part(ms,24600,29700)));
-  const plazaLight=.38*smooth(strand)+.62*smooth(part(ms,17300,18100));
-  const bloom=smooth(part(ms,24500,27400));
+  const strand=part(ms,15600,23600);
+  const starAge=(ms-25600)/1000;
+  const anticipation=smooth(part(starAge,-2,0));
+  const burst=smooth(part(starAge,0,reduced?.8:.22));
+  const shade=(reduced?.65:.78)*smooth(part(ms,11700,15100))+.095*anticipation;
+  const plazaLight=.38*smooth(strand)-.14*anticipation+.76*smooth(part(starAge,0,.48));
   const flight=part(ms,28200,34200);
   const credits=part(ms,34200,47800);
   const [sx,top]=town.star;
@@ -23,17 +24,22 @@ export function endingShot(ms, town, reduced, route) {
   const track=smooth(part(ms,800,3300))*(1-smooth(part(ms,9700,11600)));
   const plaza=smooth(part(ms,9700,11600))*(1-smooth(part(ms,28700,31800)));
   // Frame the visible fir, including the foot of the trunk and the brass
-  // topper. The upper bound extends as the star opens, before its flight.
+  // topper. Make room for the star during the two-second anticipation.
   const h=town.tree[1]-top;
-  const plazaY=(town.tree[1]+.07*h+top-4-23*burst)/2;
+  const plazaY=(town.tree[1]+.07*h+top-4-23*anticipation)/2;
   const ascent=smooth(part(ms,28200,30800));
   const follow=1-(1-rise)**1.35;
   const heldPlaza=ms>=11600 && ms<28200;
-  const zoom=reduced?(heldPlaza?2.96:1.22):1.22+.52*track+1.74*plaza+.35*ascent-.15*flight;
+  // Ease the lens back during the climb, then release its displacement
+  // as a damped spring. The playhead alone determines each camera pose.
+  const release=Math.max(0,starAge);
+  const spring=Math.exp(-5*release)*(Math.cos(12*release)-.42*Math.sin(12*release));
+  const lens=1-.047*smooth(strand)*spring;
+  const zoom=reduced?(heldPlaza?2.96:1.22):(1.22+.52*track+1.74*plaza+.35*ascent-.15*flight)*lens;
   const [headX,headY]=route.map(route.at(route.total*thread));
   const focusX=reduced?(heldPlaza?town.tree[0]:center[0]):mix(mix(mix(center[0],town.tree[0],plaza),headX,track),starX,ascent);
   const focusY=reduced?(heldPlaza?plazaY:center[1]):mix(mix(mix(center[1],plazaY,plaza),headY,track),top-(top+490)*follow+115*Math.sin(flight*Math.PI),ascent);
-  return {yaw,laneFade,strand,plazaLight,seconds:ms/1000,thread,lines,burst,shade,bloom,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
+  return {yaw,laneFade,strand,plazaLight,seconds:ms/1000,thread,lines,starAge,burst,shade,flight,credits,zoom,reduced,focusX,focusY,starX,starY};
 }
 
 export function frameCamera(ctx,shot,w,h) {
@@ -159,7 +165,7 @@ export function drawRisingStar(ctx,shot,atlas){
     ctx.quadraticCurveTo(1,length*.53,2,0);ctx.fill();ctx.restore();
   }
   const flare=shot.reduced?0:Math.sin(Math.PI*burst);
-  const radius=32+26*flare;
+  const radius=32+38*flare;
   const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
   for(const [p,c] of [[0,'#fff6d8'],[.19,'#ffedbfce'],[.48,'#ffc77663'],[.78,'#ffbb6321'],[1,'#ffbd6500']])halo.addColorStop(p,c);
   ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,2*radius,2*radius);
@@ -172,7 +178,7 @@ export function drawRisingStar(ctx,shot,atlas){
 
 // Small warm motes gather into the topper, then disappear as its glass lights.
 export function drawStarKindling(ctx,shot){
-  const t=part(shot.seconds,16.85,17.85);
+  const t=part(shot.starAge,-1,.12);
   if(!t || t===1 || shot.reduced)return;
   ctx.save();ctx.translate(shot.starX,shot.starY);ctx.globalCompositeOperation='lighter';
   for(let i=0;i<16;i++){
@@ -186,32 +192,12 @@ export function drawStarKindling(ctx,shot){
   ctx.restore();
 }
 
-export function drawVillageGlow(ctx,shot,town,shadeMask,outerMask) {
-  if(shot.shade>0){
-    ctx.save();
-    const inner=shot.shade*(1-shot.plazaLight);
-    ctx.globalAlpha=inner;ctx.drawImage(shadeMask,0,0);
-    ctx.globalAlpha=(shot.shade-inner)/(1-inner);ctx.drawImage(outerMask,0,0);
-    ctx.restore();
-  }
-  if (!shot.bloom || shot.flight>=.65) return;
-  const [x,y]=town.star;
-  const reach=Math.hypot(town.width,town.height)*.70;
-  const radius=80+reach*shot.bloom;
-  const light=ctx.createRadialGradient(x,y,0,x,y,radius);
-  light.addColorStop(0,'#ffe0a2');light.addColorStop(.7,'#f6be7e');light.addColorStop(1,'#e8a46600');
+export function shadeVillage(ctx,shot,shadeMask,outerMask){
+  if(!shot.shade)return;
   ctx.save();
-  ctx.globalCompositeOperation='screen';
-  const gain=shot.bloom*(1-smooth(part(shot.flight,0,.65)));
-  // Screen the rendered frame in device coordinates: lit windows lift strongly,
-  // while shadows in the woods and sea retain their depth.
-  ctx.save();
-  ctx.resetTransform();
-  ctx.globalAlpha=.23*gain;
-  ctx.drawImage(ctx.canvas,0,0);
-  ctx.restore();
-  ctx.globalAlpha=(.075+.055*Math.sin(Math.PI*shot.bloom))*Math.min(1,shot.bloom*8)*(1-smooth(part(shot.flight,0,.65)));
-  ctx.fillStyle=light;ctx.fillRect(0,0,town.width,town.height);
+  const inner=shot.shade*(1-shot.plazaLight);
+  ctx.globalAlpha=inner;ctx.drawImage(shadeMask,0,0);
+  ctx.globalAlpha=(shot.shade-inner)/(1-inner);ctx.drawImage(outerMask,0,0);
   ctx.restore();
 }
 

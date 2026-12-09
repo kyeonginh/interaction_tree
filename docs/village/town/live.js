@@ -1,7 +1,7 @@
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
-import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=4';
+import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=5';
 import {ornaments,bulbs,donationBulbs,bulbBoost} from './tree-trimmings.js?v=3';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
@@ -12,7 +12,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawStarKindling, drawVillageGlow, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=27';
+import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=28';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
@@ -455,7 +455,7 @@ function paint(t) {
   if (!film && state.gifts && burstStart!==-Infinity) {
     drawGiftStar(ctx,town,(t-burstStart)/1250);
   }
-  drawVillageGlow(ctx,shot,town,shadeMask,outerMask);
+  shadeVillage(ctx,shot,shadeMask,outerMask);
   drawSky(ctx,shot,W,H);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);

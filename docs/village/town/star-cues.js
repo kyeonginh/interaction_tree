@@ -76,11 +76,11 @@ const cues=new Map([['beacon',beacon],['aureole',aureole],['votives',votives]]);
 export function studyCue(name){return cues.get(name);}
 export function studyStar(shot,paint){
   if(paint!==votives || shot.reduced || !shot.burst)return shot;
-  const lift=37*ease((shot.seconds-17.4)/1.65)*(1-shot.flight)**2;
+  const lift=37*ease(shot.starAge/1.65)*(1-shot.flight)**2;
   return {...shot,starY:shot.starY-lift};
 }
 export function drawStudyCue(ctx,shot,paint){
-  const t=shot.seconds-17.4;
+  const t=shot.starAge;
   if(t<=0 || t>=1.80 || shot.reduced)return;
   ctx.save();ctx.translate(shot.starX,shot.starY);
   ctx.globalAlpha=ease(t/.16)*(1-ease((t-1.42)/.38));
