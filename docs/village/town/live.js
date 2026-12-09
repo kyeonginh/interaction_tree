@@ -27,7 +27,10 @@ const state = {...history.latest};
 const units = {guests: '명', sales: '건', gifts: '회'};
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
-const version = new URL(import.meta.url).search;
+// Operator UI revisions can reuse both the scene assets and matching prepared films.
+const sceneUrl = new URL(import.meta.url);
+sceneUrl.searchParams.delete('ui');
+const version = sceneUrl.search;
 let town, images, shadeMask, outerMask, crowdLight, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
@@ -567,30 +570,15 @@ function compositeTown(target){
     target.globalAlpha=1;
   }
 }
-const brand=byId('ending-brand');
 const logos=Array.from(document.querySelectorAll('.credit-logos img'));
-function refreshLogo(){
-  for(const logo of logos)logo.hidden=brand.value!=='both' && !logo.src.endsWith('/'+brand.value+'.webp');
-}
-try{
-  const saved=localStorage.getItem('give-groove.closing-logos');
-  if(Array.from(brand.options).some(option=>option.value===saved))brand.value=saved;
-}catch{ /* Use the event logo if local preferences are unavailable. */ }
-refreshLogo();
-brand.onchange=()=>{
-  prepared.invalidate('로고가 바뀌었어요. 영상을 다시 준비해 주세요.');
-  refreshLogo();
-  try{localStorage.setItem('give-groove.closing-logos',brand.value);}catch{ /* Keep this tab's choice. */ }
-  dirty=true;schedule();
-};
 const prepared=preparedEnding({
   stage,duration:filmDuration,
-  key:()=>JSON.stringify([version,location.search,motion.matches,brand.value,state.guests,state.sales,state.gifts]),
+  key:()=>JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
   assets:async()=>{
     const view=await prepareLane();
     if(!view)throw new Error('Street scene unavailable');
     if(state.sales>=50)await view.loadResidents();
-    await Promise.all([document.fonts.ready,...logos.filter(logo=>!logo.hidden).map(logo=>logo.decode())]);
+    await Promise.all([document.fonts.ready,...logos.map(logo=>logo.decode())]);
   },
   begin(still){
     stopEnding();paint(performance.now());compositeTown(still);

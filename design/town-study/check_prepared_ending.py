@@ -19,8 +19,6 @@ def check(url):
         for key, value in [("guests", 400), ("sales", 300), ("gifts", 150)]:
             page.locator("#" + key).fill(str(value))
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
-        brand = page.locator("#ending-brand")
-        expect(brand).to_have_value("both")
         prepare = page.locator("#prepare-ending")
         play = page.locator("#play-prepared")
         video = page.locator("#prepared-video")
@@ -38,7 +36,6 @@ def check(url):
 
         page.reload()
         expect(play).to_be_enabled(timeout=30000)
-        expect(brand).to_have_value("both")
         page.context.set_offline(True)
         play.click()
         expect(video).to_be_visible()
@@ -72,7 +69,7 @@ def check(url):
         assert page.evaluate("window.townDraws") == 0
         play.click()
         expect(video).to_be_hidden()
-        brand.select_option("give-and-groove")
+        page.locator("#sales").fill("299")
         expect(play).to_be_disabled()
         expect(video).to_be_hidden()
         assert not errors, errors

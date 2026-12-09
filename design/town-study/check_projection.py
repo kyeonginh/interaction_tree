@@ -12,6 +12,7 @@ def check(url):
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("localStorage.setItem('give-groove.closing-logos','kiss-and-ride')")
         page.goto(url)
         title = 'Give & Groove - interaction wall'
         expect(page).to_have_title(title)
@@ -204,15 +205,13 @@ def check(url):
             expect(page.locator('#totals')).to_contain_text(label)
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
         seek_frame(43)
-        for brand in ("kiss-and-ride", "give-and-groove", "both"):
-            page.locator("#ending-brand").select_option(brand)
-            logos = page.locator(".credit-logos img:visible")
-            names = ["give-and-groove","kiss-and-ride"] if brand == "both" else [brand]
-            assert logos.count() == len(names)
-            for logo,name in zip(logos.all(),names):
-                logo.evaluate("img => img.decode()")
-                assert logo.get_attribute("src") == "credits/" + name + ".webp"
-                assert logo.bounding_box()["width"] > 200
+        expect(page.locator("#ending-brand")).to_have_count(0)
+        logos = page.locator(".credit-logos img:visible")
+        expect(logos).to_have_count(2)
+        for logo,name in zip(logos.all(),["give-and-groove","kiss-and-ride"]):
+            logo.evaluate("img => img.decode()")
+            assert logo.get_attribute("src") == "credits/" + name + ".webp"
+            assert logo.bounding_box()["width"] > 200
         positions = []
         for seconds in (34.3, 40.7, 44.7, 48):
             seek_frame(seconds)
