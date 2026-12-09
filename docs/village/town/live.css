@@ -13,7 +13,7 @@ h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{ba
 #credits .greeting{position:absolute;top:48%;left:0;width:100%;transform:translateY(-50%);opacity:var(--greeting-opacity);font:normal clamp(21px,4.9cqw,98px)/1.12 Georgia,serif;letter-spacing:-.025em}
 #totals{display:grid;gap:.72em;font-size:clamp(12px,2.1cqw,44px);line-height:1.4;font-variant-numeric:tabular-nums;color:#e5d9c7}
 #credits .roll p{margin:1.65em 0 .4em;font:normal clamp(15px,2.8cqw,56px)/1.22 Georgia,serif;color:#fff1d8}
-#credits .roll i{font:italic clamp(14px,2.2cqw,44px)/1.3 Georgia,serif;color:#d7b47b}
+#credit-logo{display:block;width:clamp(96px,22cqw,380px);height:auto;margin:1.15cqw auto 0}
 [hidden],#loading[hidden],#credits[hidden]{display:none}
 .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,44px);padding:22px 0;border-bottom:1px solid #3c4751}
 label{font-weight:650}output{font-size:.84rem;color:#ffd792;font-variant-numeric:tabular-nums}
@@ -39,6 +39,7 @@ footer{justify-content:flex-end;padding:16px 0;font-size:.85rem}button:focus-vis
 #stage.expanded.show-player .ending-player,#stage.expanded .ending-player:has(:focus-visible){opacity:1;pointer-events:auto}
 
 .film-preparation{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brand-choice{gap:6px;font-size:.85rem;font-weight:500}.brand-choice select{max-width:100%;font:inherit;color:inherit;background:#182330;border:1px solid #52606c;border-radius:5px;padding:8px}
 .film-preparation button{min-height:40px;white-space:nowrap}
 .film-preparation button:disabled{opacity:.4;cursor:default}
 #prepare-status{font-size:.85rem;color:#e6cb9d}
@@ -46,7 +47,7 @@ footer{justify-content:flex-end;padding:16px 0;font-size:.85rem}button:focus-vis
 #prepared-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101016}
 #stage.watching-film #collapse{z-index:2}
 main:has(.watching-film) .ending-player>:not(.film-preparation){display:none}
-main:has(.watching-film) #prepare-ending{display:none}
+main:has(.watching-film) :is(#prepare-ending,.brand-choice){display:none}
 #stage.watching-film.expanded .ending-player{inset:12px auto auto 12px;opacity:1;pointer-events:auto}
 #stage.watching-film.expanded:not(.show-player) .ending-player:not(:has(:focus-visible)){opacity:0;pointer-events:none}
 @media(max-width:1050px){.ending-player{flex-wrap:wrap}.film-preparation{flex-basis:100%;grid-column:1/-1}}

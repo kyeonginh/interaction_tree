@@ -202,6 +202,14 @@ def check(url):
         assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
         for label in ('400 guests joined us tonight.', '295 purchases lit up the streets.', '123 donations brought snow to the village.'):
             expect(page.locator('#totals')).to_contain_text(label)
+        expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
+        seek_frame(43)
+        for brand in ("kiss-and-ride", "give-and-groove"):
+            page.locator("#ending-brand").select_option(brand)
+            logo = page.locator("#credit-logo")
+            logo.evaluate("img => img.decode()")
+            assert logo.get_attribute("src") == "credits/" + brand + ".webp"
+            assert logo.bounding_box()["width"] > 200
         positions = []
         for seconds in (34.3, 40.7, 44.7, 48):
             seek_frame(seconds)

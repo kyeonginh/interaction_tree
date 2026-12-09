@@ -1,4 +1,4 @@
-import {preparedEnding} from './prepared-ending.js?v=1';
+import {preparedEnding} from './prepared-ending.js?v=2';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -567,14 +567,31 @@ function compositeTown(target){
     target.globalAlpha=1;
   }
 }
+const brand=byId('ending-brand'),creditLogo=byId('credit-logo');
+function refreshLogo(){
+  creditLogo.src='credits/'+brand.value+'.webp';
+  creditLogo.alt=brand.selectedOptions[0].text;
+  creditLogo.height=brand.value==='kiss-and-ride'?385:461;
+}
+try{
+  const saved=localStorage.getItem('give-groove.ending-brand');
+  if(Array.from(brand.options).some(option=>option.value===saved))brand.value=saved;
+}catch{ /* Use the event logo if local preferences are unavailable. */ }
+refreshLogo();
+brand.onchange=()=>{
+  prepared.invalidate('로고가 바뀌었어요. 영상을 다시 준비해 주세요.');
+  refreshLogo();
+  try{localStorage.setItem('give-groove.ending-brand',brand.value);}catch{ /* Keep this tab's choice. */ }
+  dirty=true;schedule();
+};
 const prepared=preparedEnding({
   stage,duration:filmDuration,
-  key:()=>JSON.stringify([version,location.search,motion.matches,state.guests,state.sales,state.gifts]),
+  key:()=>JSON.stringify([version,location.search,motion.matches,brand.value,state.guests,state.sales,state.gifts]),
   assets:async()=>{
     const view=await prepareLane();
     if(!view)throw new Error('Street scene unavailable');
     if(state.sales>=50)await view.loadResidents();
-    await document.fonts.ready;
+    await Promise.all([document.fonts.ready,creditLogo.decode()]);
   },
   begin(still){
     stopEnding();paint(performance.now());compositeTown(still);
