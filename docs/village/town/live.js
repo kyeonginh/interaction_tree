@@ -16,6 +16,7 @@ import {drawEndingPaths} from './ending-roads.js?v=7';
 import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=28';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
+const giftFocus = byId('gift-focus');
 const canvas = byId('town'), ctx = canvas.getContext('2d');
 const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
@@ -522,7 +523,7 @@ let lastDriftFrame = -Infinity;
 function snowfall(t) {
   const storm=film ? 0 : stormAt(t);
   const drift = motion.matches || film ? 0 : clamp(state.gifts/150);
-  if(drift && !storm && !canvas.style.filter && t-lastDriftFrame<40) return true;
+  if(drift && !storm && giftFocus.hidden && t-lastDriftFrame<40) return true;
   if(storm || drift || lastWeather) weather.clearRect(0,0,W,H);
   if(drift) {
     drawDrift(film ? filmTime(t) : t,drift);
@@ -542,9 +543,10 @@ function snowfall(t) {
       weather.fillRect(-dx,-dy,W,H);
       weather.restore();
     }
-    canvas.style.filter='blur('+(storm*.82).toFixed(2)+'px)';
+    giftFocus.hidden=false;
+    giftFocus.style.opacity=storm.toFixed(3);
   }else if(lastWeather){
-    canvas.style.filter='';
+    giftFocus.hidden=true;
   }
   lastWeather=Boolean(storm || drift);
   return lastWeather;
@@ -746,6 +748,13 @@ async function start(){
     history.record('guests',state.guests);
   }
   route=endingRoute(town);
+  // Keep the clear area on the fir in the same 16:9 coordinates as the live map.
+  ctx.save();
+  frameCamera(ctx,endingShot(0,town,motion.matches,route),W,H);
+  const focus=ctx.getTransform().transformPoint({x:town.tree[0],y:(town.tree[1]+town.star[1])/2});
+  ctx.restore();
+  giftFocus.style.setProperty('--focus-x',100*focus.x/W+'%');
+  giftFocus.style.setProperty('--focus-y',100*focus.y/H+'%');
   walks=residentWalks(town,route,plan);
   walks.setSales(state.sales,performance.now()+walkOffset);
   bed=treeBed(route.world(town.tree));

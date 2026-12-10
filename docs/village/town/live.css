@@ -8,7 +8,7 @@ h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{ba
 #stage.expanded:is(.in-ending,.watching-film):not(.show-player) #collapse:not(:focus-visible){opacity:0}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#101924db}
 #credits{position:absolute;inset:0;overflow:hidden;pointer-events:none;text-align:center;color:#fff3de;container-type:inline-size}
-#stage.expanded #credits{width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
+#stage.expanded :is(#credits,#gift-focus){width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
 #credits .roll{position:absolute;inset-inline:0;top:var(--roll-top);transform:translateY(var(--roll-offset))}
 #credits .greeting{position:absolute;top:48%;left:0;width:100%;transform:translateY(-50%);opacity:var(--greeting-opacity);font:normal clamp(21px,4.9cqw,98px)/1.12 Georgia,serif;letter-spacing:-.025em}
 #totals{display:grid;gap:.72em;font-size:clamp(12px,2.1cqw,44px);line-height:1.4;font-variant-numeric:tabular-nums;color:#e5d9c7}
@@ -52,3 +52,5 @@ main:has(.watching-film) #prepare-ending{display:none}
 #stage.watching-film.expanded .ending-player{inset:12px auto auto 12px;opacity:1;pointer-events:auto}
 #stage.watching-film.expanded:not(.show-player) .ending-player:not(:has(:focus-visible)){opacity:0;pointer-events:none}
 @media(max-width:1050px){.ending-player{flex-wrap:wrap}.film-preparation{flex-basis:100%;grid-column:1/-1}}
+
+#gift-focus{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(clamp(.7px,.12vw,2.2px));mask-image:radial-gradient(ellipse 13% 28% at var(--focus-x) var(--focus-y),transparent 59%,#000 100%)}
