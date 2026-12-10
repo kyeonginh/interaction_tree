@@ -179,7 +179,7 @@ function dot(x,y,r,color) {
 function giftLightAt(t) {
   const age = t-burstStart;
   if (!state.gifts || age >= 5500) return 0;
-  if (motion.matches) return .76;
+  if (motion.matches) return .76*(1-clamp((age-3100)/2400));
   const rise = giftFrom + (.86-giftFrom)*ease(age/480);
   return rise*(1-clamp((age-3100)/2400));
 }
@@ -204,7 +204,7 @@ function treeUplight(count) {
   previousLitCount=count;
   return litTreePatch;
 }
-function drawTree(count,power,strand,yaw) {
+function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
   const [cx,base]=town.tree, h=base-town.star[1];
   const c=Math.cos(yaw),s=Math.sin(yaw);
   const rotate=p=>[c*p.x+s*p.z,-s*p.x+c*p.z];
@@ -233,18 +233,25 @@ function drawTree(count,power,strand,yaw) {
     ctx.restore();
   }
   if (!count) return;
-  ctx.globalAlpha=power;
-
-  for(let i=0;i<count;i++){
+  const giftSweep=motion.matches?1:clamp(giftAge/1050);
+  const visibleCount=giftGlow>0?bulbs.length:count;
+  for(let i=0;i<visibleCount;i++){
     const p=bulbs[i],[dx,dz]=rotate(p);if(dx<dz)continue;
     const x=cx+(dx+dz)*h*.70,y=base-p.y*h+(dx-dz)*h*.20;
-    const boost=bulbBoost(i,count,strand);
+    // A donation briefly energises the whole installed string. Only the earned
+    // bulbs keep their base light once the travelling highlight fades.
+    const glint=giftGlow*bulbBoost(i,bulbs.length,giftSweep);
+    if(i>=count && !glint)continue;
+    const boost=Math.max(bulbBoost(i,count,strand),glint);
     const behind=strand*(count+4)-i;
     const crest=!motion.matches && strand>0 && strand<1 && behind>0 && behind<15?Math.sin(Math.PI*behind/15):0;
-    const radius=4+.9*Math.sin(i*1.6)+3.7*boost+5*crest;
-    ctx.globalAlpha=Math.min(1,power*.73+.47*boost);
+    // Offset the glass reflections so that neighbouring lamps do not flash together.
+    const sparkle=glint && !motion.matches && i%5===0
+      ? glint*Math.max(0,Math.cos(giftAge*.004+i*2.4))**6 : 0;
+    const radius=4+.9*Math.sin(i*1.6)+3.7*boost+5*crest+2.8*glint+6*sparkle;
+    ctx.globalAlpha=i<count?Math.min(1,power*.73+.47*boost):glint;
     radial(x,y,radius,radius,[[0,'#fff6d3'],[.22,'#ffd196bd'],[.52,'#ffb85e40'],[1,'#ffa85900']]);
-    dot(x,y,.95+.48*boost+.55*crest,boost>.5?'#fff7dc':'#ffdc9e');
+    dot(x,y,.95+.48*boost+.55*crest+.75*glint+.9*sparkle,boost>.5?'#fff7dc':'#ffdc9e');
   }
   ctx.globalAlpha=1;
 }
@@ -378,7 +385,8 @@ function paint(t,ms=filmTime(t),capture=false) {
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
   drawBedFaces(ctx,bed.floor,route,depth);
-  const spill=film?shot.plazaLight*(1-shot.flight):0;
+  const giftGlow=film?0:giftLightAt(t);
+  const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
   if(spill){
     ctx.save();ctx.globalAlpha=spill;ctx.globalCompositeOperation='screen';
     radial(...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
@@ -388,7 +396,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   drawReflections(ctx, sales, settled, depth);
   const count=donationBulbs(state.gifts);
   const ignition=film && count?shot.strand:0;
-  const treePower = film ? .80 : Math.min(1,.80+.2*giftLightAt(t));
+  const treePower = film ? .80 : Math.min(1,.80+.2*giftGlow);
   showCredits(shot.credits);
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
@@ -431,7 +439,7 @@ function paint(t,ms=filmTime(t),capture=false) {
         ctx.drawImage(treeUplight(count),...town.treeGlowOrigin);
         ctx.restore();
       }
-      drawTree(count,treePower,ignition,shot.yaw);
+      drawTree(count,treePower,ignition,shot.yaw,giftGlow,t-burstStart);
       const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
       if(gathered && shot.burst<1){
         const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.burst);
