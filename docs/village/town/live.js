@@ -13,7 +13,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=28';
+import {drawGiftStar, giftStarDuration, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=29';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const giftFocus = byId('gift-focus');
@@ -35,6 +35,8 @@ const version = sceneUrl.search;
 let town, images, shadeMask, outerMask, crowdLight, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
+const giftSweepDuration=1050;
+let giftStarAt=-Infinity;
 let lastWeather = false, dirty = true;
 let visibleStreet, drawStreetLights, drawReflections, pathLights;
 const purchaseButton = document.querySelector('[data-increment="sales"]');
@@ -123,6 +125,8 @@ function change(key, value, play = false) {
     giftFrom = giftLightAt(now);
     stormFrom = stormAt(now);
     burstStart = play && value>old ? now : -Infinity;
+    if(burstStart===-Infinity)giftStarAt=-Infinity;
+    else if(now>=giftStarAt+giftStarDuration)giftStarAt=now+giftSweepDuration;
   }
   state[key] = value;
   if(key==='sales')prepareResidents();
@@ -233,7 +237,7 @@ function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
     ctx.restore();
   }
   if (!count) return;
-  const giftSweep=motion.matches?1:clamp(giftAge/1050);
+  const giftSweep=motion.matches?1:clamp(giftAge/giftSweepDuration);
   const visibleCount=giftGlow>0?bulbs.length:count;
   for(let i=0;i<visibleCount;i++){
     const p=bulbs[i],[dx,dz]=rotate(p);if(dx<dz)continue;
@@ -467,7 +471,11 @@ function paint(t,ms=filmTime(t),capture=false) {
     ctx.restore();
   }
   if (!film && state.gifts && burstStart!==-Infinity) {
-    drawGiftStar(ctx,town,(t-burstStart)/1250);
+    // Let a visible star fade fully on rapid presses, then honour the latest donation.
+    const latest=burstStart+giftSweepDuration;
+    if(t>=giftStarAt+giftStarDuration && latest>giftStarAt)
+      giftStarAt=Math.max(giftStarAt+giftStarDuration,latest);
+    drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,motion.matches);
   }
   shadeVillage(ctx,shot,shadeMask,outerMask);
   drawSky(ctx,shot,W,H);
@@ -564,7 +572,7 @@ function tick(t){
   frame=0;
   if(prepared.busy)return;
   const moving=playing || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
-  const lighting=!film && t<burstStart+5510;
+  const lighting=!film && (t<burstStart+5510 || t<giftStarAt+giftStarDuration);
   const walking=!film && !motion.matches && state.sales>=50;
   if(dirty || moving || lighting || (walking && t-lastWalkFrame>=45)){
     paint(t);dirty=false;lastWalkFrame=t;
@@ -627,7 +635,7 @@ byId('reset').onclick=()=>{
   history.clear();walks?.reset();
   stopEnding();
   Object.assign(state,{guests:0,sales:0,gifts:0});
-  lightFrom=0;lightStart=burstStart=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
+  lightFrom=0;lightStart=burstStart=giftStarAt=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
 byId('play-ending').onclick=()=>{
   if(playing || !town) return;

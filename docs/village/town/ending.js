@@ -151,6 +151,15 @@ export function drawSky(ctx, shot, w, h) {
   ctx.restore();
 }
 
+// The finale and live donations use the same folded brass topper and warm glass halo.
+function drawTopper(ctx,atlas,yaw,size,radius){
+  const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
+  for(const [p,c] of [[0,'#fff6d8'],[.19,'#ffedbfce'],[.48,'#ffc77663'],[.78,'#ffbb6321'],[1,'#ffbd6500']])halo.addColorStop(p,c);
+  ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,2*radius,2*radius);
+  const frame=Math.round(15*yaw/.34),tile=atlas.width/4;
+  ctx.drawImage(atlas,(frame%4)*tile,Math.floor(frame/4)*tile,tile,tile,-size/2,-size/2,size,size);
+}
+
 export function drawRisingStar(ctx,shot,atlas){
   const {burst,flight,starX,starY}=shot;
   if(!burst || flight>=1)return;
@@ -166,13 +175,8 @@ export function drawRisingStar(ctx,shot,atlas){
   }
   const flare=shot.reduced?0:Math.sin(Math.PI*burst);
   const radius=32+38*flare;
-  const halo=ctx.createRadialGradient(0,0,0,0,0,radius);
-  for(const [p,c] of [[0,'#fff6d8'],[.19,'#ffedbfce'],[.48,'#ffc77663'],[.78,'#ffbb6321'],[1,'#ffbd6500']])halo.addColorStop(p,c);
-  ctx.fillStyle=halo;ctx.fillRect(-radius,-radius,2*radius,2*radius);
-  // Views baked from the original folded brass treeTopper mesh, including its inset lamps.
-  const frame=Math.round(15*shot.yaw/.34),tile=atlas.width/4;
   const size=44*(1-.46*flight)*(.84+.16*burst);
-  ctx.drawImage(atlas,(frame%4)*tile,Math.floor(frame/4)*tile,tile,tile,-size/2,-size/2,size,size);
+  drawTopper(ctx,atlas,shot.yaw,size,radius);
   ctx.restore();
 }
 
@@ -201,24 +205,15 @@ export function shadeVillage(ctx,shot,shadeMask,outerMask){
   ctx.restore();
 }
 
-function starShape(ctx,size) {
-  ctx.beginPath();
-  for (let i=0;i<10;i++) {
-    const angle=i*Math.PI/5-Math.PI/2, r=i%2 ? size*.36 : size;
-    const px=Math.cos(angle)*r, py=Math.sin(angle)*r;
-    if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
-  }
-  ctx.closePath();
-  ctx.fillStyle='#fff0c4'; ctx.fill();
-}
-
-export function drawGiftStar(ctx,town,phase) {
-  if (phase<0 || phase>=1) return;
-  const strength=Math.sin(Math.PI*phase)**2;
+export const giftStarDuration=2300;
+export function drawGiftStar(ctx,town,atlas,age,reduced){
+  if(age<0 || age>=giftStarDuration)return;
+  const reveal=smooth(part(age,0,350));
+  const fade=1-smooth(part(age,1100,giftStarDuration));
+  const lift=reduced?0:13*smooth(part(age,0,880));
   ctx.save();
-  ctx.translate(...town.star);
-  ctx.globalAlpha=.91*strength;
-  ctx.shadowColor='#ffdc99';ctx.shadowBlur=8;
-  starShape(ctx,10+3*strength);
+  ctx.translate(town.star[0],town.star[1]-7-lift);
+  ctx.globalAlpha=reveal*fade;
+  drawTopper(ctx,atlas,0,32,27);
   ctx.restore();
 }
